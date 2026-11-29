@@ -273,6 +273,26 @@
         ${(() => { const ms = d.meldingen.filter(m => !m.medewerker_id).sort((a, b) => (b.tijd || '').localeCompare(a.tijd || '')).slice(0, 10);
           return ms.length ? ms.map(m => `<div class="item ${m.gelezen ? '' : 'ongelezen'}"><div><div class="tekst">${esc(m.tekst)}</div><div class="meta">${A.tijdGeleden(m.tijd)}</div></div></div>`).join('') : '<div class="leeg">Geen meldingen</div>'; })()}
       </details>`;
+    // Meldingen op dit apparaat nog niet aan? Dan bovenaan Te doen (blijft staan tot ze aan staan)
+    Push.status('beheer').then(st => {
+      const tekst = { uit: ['Meldingen op dit apparaat aanzetten', 'dan krijg je meteen een bericht bij ziekmeldingen, opgepakte diensten, ruilen en vrij-aanvragen'],
+        geblokkeerd: ['Meldingen zijn geblokkeerd op dit apparaat', 'tik hier om te zien hoe je ze weer toestaat'],
+        'ios-beginscherm': ['Zet het beheer op je beginscherm voor meldingen', 'op een iPhone werken meldingen alleen vanaf het beginscherm'] }[st];
+      const doos = hoofd.querySelector('.paneel.taken'); if (!tekst || !doos || doos.querySelector('#taakPush')) return;
+      const leeg = doos.querySelector('.leeg'); if (leeg) leeg.remove();
+      doos.querySelector('.paneel-kop').insertAdjacentHTML('afterend', `<a class="taak let" href="#" id="taakPush"><span class="taak-ic">🔔</span><span class="taak-tekst"><b>${esc(tekst[0])}</b><small>${esc(tekst[1])}</small></span><span class="taak-pijl">›</span></a>`);
+      doos.querySelector('#taakPush').onclick = async ev => {
+        ev.preventDefault();
+        if (st === 'uit') {
+          try { await Push.aanzetten('beheer'); A.toast('🔔 Meldingen staan aan op dit apparaat', 'ok'); pOverzicht(); }
+          catch (e) { A.toast(e.message === 'geblokkeerd' ? 'Meldingen zijn geblokkeerd in je browser' : 'Meldingen zijn niet aangezet', 'fout'); pOverzicht(); }
+        } else if (st === 'geblokkeerd') {
+          A.modal('Meldingen weer toestaan', `<ol><li>Tik in de adresbalk op het <b>slotje</b> of <b>ⓘ</b> naast het adres (of open de instellingen van ${esc(Push.browserNaam())}).</li><li>Ga naar <b>Machtigingen</b> / <b>Site-instellingen</b> → <b>Meldingen</b>.</li><li>Zet meldingen voor deze site op <b>Toestaan</b>.</li><li>Kom terug en tik nog een keer op <i>Meldingen aanzetten</i>.</li></ol>`);
+        } else {
+          A.modal('Beheer op je beginscherm', Push.installUitleg('Beheer') + '<p class="zacht">Open daarna het beheer vanaf je beginscherm en tik op <b>Meldingen aanzetten</b>.</p>');
+        }
+      };
+    }).catch(() => { });
     const og = hoofd.querySelector('#oGezien'); if (og) og.onclick = () => { try { localStorage.setItem('rooster_opgepakt_gezien', new Date().toISOString()); } catch (x) { } pOverzicht(); };
     hoofd.querySelectorAll('[data-maand]').forEach(a => a.addEventListener('click', () => { staat.maand = a.dataset.maand; if (a.dataset.loc) staat.loc = a.dataset.loc; }));
     hoofd.querySelectorAll('[data-taakev]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); eventModal(A.event(a.dataset.taakev)); }));
