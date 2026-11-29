@@ -585,3 +585,15 @@ details.paneel[open] > summary::before { content: '▾'; }
 .datumblok small.mnd { display: block; font-weight: 600; text-transform: lowercase; font-size: .66rem; opacity: .8; margin-top: .05em; }
 .regel .regel-niet { flex: none; margin-left: .3em; font-size: .72rem; color: var(--zacht); background: #f1ebe1; border-radius: 999px; padding: .15em .55em; white-space: nowrap; }
 .paneel.opgepakt { border: 2px solid var(--ok-licht); }
+
+/* Rooster personeel: op de telefoon gaan 'je vrije dag' en Oppakken naar een eigen regel eronder */
+.dagrij .regel { flex-wrap: wrap; }
+.dagrij .regel > span[style*="flex:1"] { min-width: 0; }
+.regel-akties { display: flex; align-items: center; gap: .4em; flex: none; margin-left: auto; }
+.regel-akties .regel-niet, .regel-akties .regel-pak { margin-left: 0; }
+@media (max-width: 640px) {
+  .dagrij .regel .t { width: auto; }
+  .regel-akties { flex-basis: 100%; justify-content: flex-end; }
+}
+/* Past er toch iets niet op het scherm, dan kun je in het rooster opzij schuiven */
+.dagrij { overflow-x: auto; -webkit-overflow-scrolling: touch; }
