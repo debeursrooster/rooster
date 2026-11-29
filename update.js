@@ -31,7 +31,21 @@
   }
 
   let gewenst = null; // worker waarvoor de balk zichtbaar hoort te zijn
+  const lees = (k) => { try { return localStorage.getItem(k); } catch (x) { return null; } };
+  const zet = (k, v) => { try { localStorage.setItem(k, v); } catch (x) { } };
+  // Net op "Bijwerken" getikt, maar de telefoon heeft het nog niet doorgekregen? Dan stil opnieuw proberen
+  // in plaats van de vraag nóg een keer te stellen (sommige telefoons missen het eerste bericht).
+  function stilBijwerken(worker) {
+    try { worker.postMessage({ type: "BIJWERKEN" }); } catch (x) { }
+    vraag(worker, { type: "BIJWERKEN" }).then(() => {
+      let n = 0; try { n = +sessionStorage.getItem("rooster_update_poging") || 0; } catch (x) { }
+      if (n >= 2 || herladen) return;                 // niet eindeloos herladen
+      try { sessionStorage.setItem("rooster_update_poging", String(n + 1)); } catch (x) { }
+      setTimeout(() => { if (!herladen) { herladen = true; location.reload(); } }, 1200);
+    });
+  }
   function toonBalk(worker) {
+    if (Date.now() - (+lees("rooster_update_geklikt") || 0) < 3 * 60 * 1000) return stilBijwerken(worker);
     gewenst = worker;
     let balk = document.getElementById("update-balk");
     if (balk) { balk._worker = worker; balk.classList.add("zichtbaar"); return; }
@@ -52,8 +66,10 @@
 
     balk.querySelector(".bijwerken").addEventListener("click", async () => {
       geklikt = true;
+      zet("rooster_update_geklikt", String(Date.now()));
       balk.querySelector(".bijwerken").textContent = "Bezig…";
       const w = balk._worker;
+      try { w.postMessage({ type: "BIJWERKEN" }); } catch (x) { }
       await vraag(w, { type: "BIJWERKEN" });
       // Was het de actieve versie, dan meteen herladen; anders wacht op de wissel (met vangnet)
       if (w === navigator.serviceWorker.controller) { herladen = true; location.reload(); }
