@@ -576,3 +576,8 @@ details.paneel[open] > summary::before { content: '▾'; }
 .kand > div:has(.kand-akties) { flex: 1; }
 .kand .avatar { flex: none; }
 .kand:has(.kand-akties) { align-items: flex-start; }
+
+/* Personeel – rooster: naam en tijden in de maand, Oppakken in dag/week */
+.mk-naam { font-size: .62rem; font-weight: 800; color: var(--inkt); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .15em; }
+.mk-tijd.eind { color: var(--zacht); }
+.regel .regel-pak { flex: none; margin-left: .3em; padding: .25em .6em; font-size: .78rem; min-height: 0; }

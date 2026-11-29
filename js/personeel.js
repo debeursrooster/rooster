@@ -559,6 +559,8 @@
     return A.data.diensten.filter(x => x.datum === dag && zichtbaar(x) && (roosterLoc === 'alle' || x.locatie === roosterLoc))
       .sort((a, b) => (a.locatie === b.locatie ? 0 : a.locatie === 'cafetaria' ? -1 : 1) || G.min(a.start) - G.min(b.start));
   }
+  // Kan ik deze (open, of door Ricardo vrijgegeven) dienst nu oppakken?
+  const magPakken = x => x.medewerker_id !== ik.id && x.datum >= G.today() && oppakbaar(x) && kanIk(x).ok;
   function dagBlok(dag, dicht) {
     const nu = G.today(), pub = A.isGepubliceerd(G.monthOf(dag));
     const ds = roosterDienstenOp(dag);
@@ -574,7 +576,7 @@
       ${!pub && !ds.length ? '<div class="regel zacht">Rooster nog niet bekend</div>' : ''}
       ${pub && dicht.has(dag) && roosterLoc !== 'zalen' ? `<div class="regel zacht">Cafetaria gesloten${dicht.get(dag) ? ' – ' + esc(dicht.get(dag)) : ''}</div>` : ''}
       ${evs.filter(e => A.eventZichtbaar(e)).map(e => `<div class="ev">🎉 ${esc(e.naam)} · ${esc(e.start)}–${esc(e.eind)}</div>`).join('')}
-      ${rijen.map(({ x, n }) => { const m = A.mw(x.medewerker_id); return `<div class="regel ${x.medewerker_id === ik.id ? 'mijn' : ''}"><span class="t">${tijd(x)}</span>${m ? `<span class="stip" style="background:${esc(m.kleur)}"></span>` : ''}<span style="flex:1">${m ? esc(m.naam) : `<b style="color:var(--fout)">Open${n > 1 ? ' ' + n + '×' : ''}</b>`}</span><span class="zacht" style="font-size:.8rem">${esc(x.functie)}</span><span class="label ${x.locatie === 'zalen' ? 'zaal' : 'caf'}" style="font-size:.65rem">${x.locatie === 'zalen' ? 'Zaal' : 'Caf'}</span></div>`; }).join('')}
+      ${rijen.map(({ x, n }) => { const m = A.mw(x.medewerker_id); return `<div class="regel ${x.medewerker_id === ik.id ? 'mijn' : ''}"><span class="t">${tijd(x)}</span>${m ? `<span class="stip" style="background:${esc(m.kleur)}"></span>` : ''}<span style="flex:1">${m ? esc(m.naam) : `<b style="color:var(--fout)">Open${n > 1 ? ' ' + n + '×' : ''}</b>`}</span><span class="zacht" style="font-size:.8rem">${esc(x.functie)}</span><span class="label ${x.locatie === 'zalen' ? 'zaal' : 'caf'}" style="font-size:.65rem">${x.locatie === 'zalen' ? 'Zaal' : 'Caf'}</span>${magPakken(x) ? `<button class="knop klein primair regel-pak" type="button" data-pak="${x.id}">Oppakken</button>` : ''}</div>`; }).join('')}
       ${pub && !ds.length && !dicht.has(dag) ? '<div class="regel zacht">Geen diensten</div>' : ''}</div>`;
   }
 
@@ -594,11 +596,11 @@
         const openN = ds.filter(x => !x.medewerker_id).length;
         return `<button class="mk-dag ${dag === nu ? 'vandaag' : ''} ${dag < nu ? 'voorbij' : ''} ${mijn.length ? 'werk' : ''}" data-dag="${dag}">
           <span class="nr">${G.parse(dag).getUTCDate()}</span>
-          ${mijn.length ? `<span class="mk-tijd">${mijn[0].start.replace(/:00$/, '')}–${mijn[0].eind.replace(/:00$/, '')}${mijn.length > 1 ? ' +' + (mijn.length - 1) : ''}</span>` : opgegeven ? '<span class="mk-tijd grijs">?</span>' : ''}
+          ${mijn.length ? `<span class="mk-naam">${esc(ik.naam.split(' ')[0])}</span><span class="mk-tijd">${esc(mijn[0].start)}</span><span class="mk-tijd eind">${esc(mijn[mijn.length - 1].eind)}</span>${mijn.length > 1 ? `<span class="mk-tijd">${mijn.length}×</span>` : ''}` : opgegeven ? '<span class="mk-tijd grijs">?</span>' : ''}
           <span class="mk-stippen">${ev ? '<i class="st-ev"></i>' : ''}${openN ? '<i class="st-open"></i>' : ''}${dicht.has(dag) && roosterLoc !== 'zalen' ? '<i class="st-dicht"></i>' : ''}</span></button>`;
       }));
       inhoud = `<div class="paneel" style="padding:.7em"><div class="mk">${A.DAG_KORT.map(d => `<div class="mk-kop">${d}</div>`).join('')}${cellen.join('')}</div>
-        <div class="mk-legenda"><span><i class="st-werk"></i>Jij werkt</span><span><i class="st-ev"></i>Feest</span><span><i class="st-open"></i>Open plek</span><span><i class="st-dicht"></i>Gesloten</span></div>
+        <div class="mk-legenda"><span><i class="st-werk"></i>Jij werkt (begin- en eindtijd)</span><span><i class="st-ev"></i>Feest</span><span><i class="st-open"></i>Open plek</span><span><i class="st-dicht"></i>Gesloten</span></div>
         ${A.isGepubliceerd(maand) ? '' : '<p class="zacht" style="font-size:.85rem;margin:.6em 0 0;text-align:center">Het rooster voor deze maand is nog niet bekend.</p>'}
         <p class="zacht" style="font-size:.8rem;margin:.4em 0 0;text-align:center">Tik op een dag om die dag te bekijken.</p></div>`;
     } else if (roosterView === 'week') {
@@ -624,6 +626,7 @@
     document.querySelectorAll('#rView button').forEach(b => { b.classList.toggle('actief', b.dataset.v === roosterView); b.onclick = () => { roosterView = b.dataset.v; tRooster(); }; });
     document.querySelectorAll('#rLoc button').forEach(b => { b.classList.toggle('actief', b.dataset.v === roosterLoc); b.onclick = () => { roosterLoc = b.dataset.v; tRooster(); }; });
     document.querySelectorAll('.mk-dag[data-dag]').forEach(b => b.onclick = () => { roosterDag = b.dataset.dag; roosterView = 'dag'; tRooster(); window.scrollTo(0, 0); });
+    document.querySelectorAll('.regel [data-pak]').forEach(b => b.onclick = async () => { await pakOpen(A.data.diensten.find(d => d.id === b.dataset.pak), b); tRooster(); });
   }
 
   // ---------------- tab: vrij vragen ----------------
