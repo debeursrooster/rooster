@@ -135,7 +135,7 @@
   // Wie moet er reageren op een uitvraag? Oproepkrachten die in de zalen werken en een gevraagde functie hebben
   G.uitvraagGroep = function (e, data) {
     const fns = new Set((e.bezetting || []).map(b => b.functie));
-    return (data.medewerkers || []).filter(m => m.actief !== false && !m.langdurig_ziek && G.isOproep(m) && (m.locaties || []).includes('zalen') && (m.functies || []).some(f => fns.has(f)));
+    return (data.medewerkers || []).filter(m => m.actief !== false && !m.langdurig_ziek && !(m.uit_dienst && m.uit_dienst < e.datum) && G.isOproep(m) && (m.locaties || []).includes('zalen') && (m.functies || []).some(f => fns.has(f)));
   };
 
   // ---------- instellingen van de planner ----------
@@ -261,7 +261,13 @@
     p.dagenWeek[wk].add(d.datum);
   };
 
-  G.doelUren = (m, maand) => (+m.contracturen || 0) * G.daysInMonth(maand) / 7;
+  // Contracturen voor een maand; gaat iemand uit dienst in die maand, dan naar rato tot en met de laatste werkdag
+  G.doelUren = (m, maand) => {
+    let dagen = G.daysInMonth(maand);
+    if (m.uit_dienst && G.monthOf(m.uit_dienst) === maand) dagen = +String(m.uit_dienst).slice(8, 10);
+    else if (m.uit_dienst && m.uit_dienst < maand + '-01') dagen = 0;
+    return (+m.contracturen || 0) * dagen / 7;
+  };
 
   // ---------- tijden van een dienst (in minuten vanaf 1970), gecachet ----------
   const tijdCache = new WeakMap();
@@ -289,6 +295,7 @@
     if (!opties.negeerVrijeDag && (m.vrije_dagen || []).map(Number).includes(wd)) return { ok: false, reden: 'vaste vrije dag' };
     const vl = ctx.verlof.find(v => v.medewerker_id === m.id && v.van <= slot.datum && v.tot >= slot.datum && v.status === 'goedgekeurd');
     if (vl) return { ok: false, reden: 'vrij (goedgekeurd)' };
+    if (m.uit_dienst && slot.datum > m.uit_dienst) return { ok: false, reden: 'uit dienst (laatste werkdag ' + kortDatum(m.uit_dienst) + ')' };
     if (m.langdurig_ziek) return { ok: false, reden: 'langdurig ziek' };
     const lft = leeftijdOk(ctx.P || G.plannerInst(ctx.data), m, slot);
     if (lft) return { ok: false, reden: lft };

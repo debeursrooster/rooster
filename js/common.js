@@ -63,6 +63,9 @@
     App.data.geannuleerd = (App.data.zalen_events || []).filter(e => e.status === 'geannuleerd');
     App.data.zalen_events = (App.data.zalen_events || []).filter(e => e.status !== 'geannuleerd');
     if (App.data.instellingen) G.pasFunctiesToe(App.data);
+    // Na de laatste werkdag (ontslag) telt iemand vanzelf als uit dienst
+    const vandaag = G.today();
+    for (const m of App.data.medewerkers || []) if (m.uit_dienst && m.uit_dienst < vandaag && m.actief !== false) { m.actief = false; m.uit_dienst_voorbij = true; }
     if (!App.data.instellingen) {
       if (Store.modus === 'demo') { await App.seedDemo(); App.data = await Store.loadAll(); }
       else { await Store.insert('instellingen', { id: 1 }); App.data = await Store.loadAll(); }

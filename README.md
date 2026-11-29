@@ -143,6 +143,8 @@ Let op: verander je daarna de datum, tijden of bezetting van het hele feest, dan
 
 **Opnieuw maken volgt het tabblad.** Cafetaria = alleen de cafetariadiensten opnieuw (feestdiensten blijven en tellen mee), Zalen = alleen feesten die nog niet verstuurd zijn opnieuw indelen (status concept, of zonder oproep in een niet-verstuurde maand), Alles = allebei.
 
+**Laatste werkdag (ontslag).** Bij de medewerker: *Laatste werkdag*. Na die datum niet meer ingeroosterd, geen oproepen, contracturen in de laatste maand naar rato, en daarna vanzelf uit dienst (kolom `medewerkers.uit_dienst`, `update-1.9.36.sql`).
+
 **Wat er gebeurt na het publiceren:**
 - *Automatisch versturen*: wil de eigenaar niet eerst controleren, zet dan bij Instellingen *"Automatisch gemaakt rooster meteen versturen"* aan. Dat geldt voor maandroosters en voor feesten.
 - *Vrij goedkeuren* → als iemand al stond ingepland, zoekt de app zelf een vervanger en laat zien wie dat wordt.
