@@ -167,14 +167,14 @@
       // zelfde functie + tijd op deze dag samen (2× Frituur 17:00–19:00)
       const stukjes = groepOpen(lijst).map(g => ({ ...g, kan: wieKan(g.x) }));
       const niemand = stukjes.filter(g => !g.kan.length).reduce((t, g) => t + g.n, 0);
-      return `<div class="item open-dag"><div class="datumblok ${x.locatie}"><b>${G.parse(x.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(x.datum)]}</small></div>
+      return `<div class="item open-dag"><div class="datumblok ${x.locatie}"><b>${G.parse(x.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(x.datum)]}</small><small class=\"mnd\">${A.mndKort(x.datum)}</small></div>
         <div style="min-width:0"><div class="wie">${e ? '🎉 ' + esc(e.naam) : A.LOC[x.locatie]} · ${n} plek${n > 1 ? 'ken' : ''} open</div>
           <div class="meta">${zichtbaarVoorPersoneel ? 'staat open in de app, personeel kan hem oppakken' : 'rooster nog niet verstuurd'}${niemand ? ` · <b style="color:var(--fout)">${niemand}× niemand die het kan</b>` : ''}</div>
           <div class="open-plekken">${stukjes.map(g => `<button type="button" class="open-plek ${g.kan.length ? '' : 'niemand'}" data-open="${g.x.id}" title="${g.kan.length ? 'Heeft deze functie en is vrij: ' + esc(g.kan.map(m => m.naam).join(', ')) : 'Niemand van het personeel heeft deze functie en is vrij'}">${g.n > 1 ? g.n + '× ' : ''}${esc(g.x.functie)} <small>${tijd(g.x)}</small></button>`).join('')}</div>
           <div class="meta zacht">Tik op een plek om iemand in te vullen</div></div>
         <div class="rechts">${wanneer(x.datum)}</div></div>`; };
     const vlRij = ({ x, n }) => { const e = A.event(x.event_id), st = uitvraagStand(e);
-      return `<div class="item klik" data-uvev="${e.id}" style="cursor:pointer"><div class="datumblok zalen"><b>${G.parse(x.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(x.datum)]}</small></div>
+      return `<div class="item klik" data-uvev="${e.id}" style="cursor:pointer"><div class="datumblok zalen"><b>${G.parse(x.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(x.datum)]}</small><small class=\"mnd\">${A.mndKort(x.datum)}</small></div>
         <div style="min-width:0"><div class="wie">${n > 1 ? n + '× ' : ''}${esc(x.functie)} · ${tijd(x)}</div>
           <div class="meta">🎉 ${esc(e.naam)} · oproepkrachten gevraagd tot ${esc(A.datumKort(e.uitvraag_tot))}</div>
           <div class="meta">📨 ${st.groep.length} gevraagd · ${st.reac.length} gereageerd · <b style="color:var(--ok)">${st.kan} kan</b> · ${st.kanNiet} niet · ${st.geen} nog niets</div></div>
@@ -1364,7 +1364,7 @@
       ${uv.loopt ? `<p class="zacht" style="margin-top:-.4em">Er ${uv.loopt === 1 ? 'loopt nog 1 oproep' : 'lopen nog ' + uv.loopt + ' oproepen'} waarop ${esc(m.naam)} nog kan reageren; die tellen nog niet mee.</p>` : ''}
       <div class="rij" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start">
         <div class="paneel"><div class="paneel-kop"><h3>Komende diensten</h3></div>
-          ${komend.length ? komend.map(x => `<div class="item"><div class="datumblok ${x.locatie}"><b>${G.parse(x.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(x.datum)]}</small></div><div><div class="wie">${tijd(x)} · ${esc(x.functie)}</div><div class="meta">${esc(A.datumLang(x.datum))}${x.event_id && A.event(x.event_id) ? ' · 🎉 ' + esc(A.event(x.event_id).naam) : ''}</div></div><div class="rechts">${locLabel(x.locatie)}</div></div>`).join('') : '<div class="leeg">Geen diensten gepland</div>'}</div>
+          ${komend.length ? komend.map(x => `<div class="item"><div class="datumblok ${x.locatie}"><b>${G.parse(x.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(x.datum)]}</small><small class=\"mnd\">${A.mndKort(x.datum)}</small></div><div><div class="wie">${tijd(x)} · ${esc(x.functie)}</div><div class="meta">${esc(A.datumLang(x.datum))}${x.event_id && A.event(x.event_id) ? ' · 🎉 ' + esc(A.event(x.event_id).naam) : ''}</div></div><div class="rechts">${locLabel(x.locatie)}</div></div>`).join('') : '<div class="leeg">Geen diensten gepland</div>'}</div>
         <div class="paneel"><div class="paneel-kop"><h3>Verzuim en gesprekken</h3><button class="knop klein" id="mkVerzuim" type="button">Bekijken / gesprek vastleggen</button></div>
           ${vz.signalen.length ? `<p>${vz.signalen.join(' ')}</p>` : ''}
           ${vz.zs.slice(0, 4).map(z => `<div class="item"><div><div class="wie">${esc(A.datumKort(z.van))}</div><div class="meta">${meldtijdTekst(z.minuten_voor_dienst)} van tevoren gemeld${z.gemeld_door === 'beheer' ? ' (gebeld)' : ''}</div></div><div class="rechts"><span class="label ${z.status === 'bevestigd' ? 'ok' : 'let'}">${esc(z.status)}</span></div></div>`).join('') || '<div class="leeg">Niet ziek geweest</div>'}
@@ -1730,7 +1730,7 @@
           const uv = e.status === 'open' ? uitvraagOverzicht(e) : null;
           const status = uv ? uv.rechts : e.status === 'concept' ? `<span class="label let">✓ ingepland · nog niet verstuurd${open ? ' · ' + open + ' open' : ''}</span>` : ds.length ? (open ? `<span class="label fout">${open} open</span>` : nodig ? '<span class="label ok">compleet</span>' : '') : '<span class="label">wordt ingepland met maandrooster</span>';
           const kleur = uv ? 'uv uv-' + uv.toestand : ds.length && open ? 'uv ' + (open === ds.length ? 'uv-slecht' : 'uv-bijna') : '';
-          return `<div class="item klik ${kleur}" data-ev="${e.id}" style="cursor:pointer"><div class="datumblok zalen"><b>${G.parse(e.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(e.datum)]}</small></div>
+          return `<div class="item klik ${kleur}" data-ev="${e.id}" style="cursor:pointer"><div class="datumblok zalen"><b>${G.parse(e.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(e.datum)]}</small><small class=\"mnd\">${A.mndKort(e.datum)}</small></div>
           <div><div class="wie">${esc(e.naam)}</div><div class="meta">${tijd(e)} · ${e.gasten || '?'} gasten${e.zaal ? ' · ' + esc(e.zaal) : ''} · ${(e.bezetting || []).map(b => b.aantal + '× ' + esc(b.functie)).join(', ') || '<span style="color:var(--fout)">geen bezetting opgegeven</span>'}</div>
           ${uv ? uv.meta : ''}
           ${ds.filter(x => x.medewerker_id).length ? `<div class="meta">👥 ${ds.filter(x => x.medewerker_id).map(x => esc(A.mwNaam(x.medewerker_id))).join(', ')}</div>` : ''}</div>

@@ -164,7 +164,7 @@
     // kop
     const nu = G.today(), mijn = mijnDiensten(), komend = mijn.filter(d => d.datum >= nu);
     const v = komend[0];
-    $('#volgendeDienst').innerHTML = v ? `<div class="volgende"><div class="datumblok ${v.locatie}" style="background:rgba(255,255,255,.95)"><b>${G.parse(v.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(v.datum)]}</small></div>
+    $('#volgendeDienst').innerHTML = v ? `<div class="volgende"><div class="datumblok ${v.locatie}" style="background:rgba(255,255,255,.95)"><b>${G.parse(v.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(v.datum)]}</small><small class=\"mnd\">${A.mndKort(v.datum)}</small></div>
       <div><small style="color:#bfb3a2">Volgende dienst${v.datum === nu ? ' – vandaag!' : v.datum === G.addDays(nu, 1) ? ' – morgen' : ''}</small><div class="groot">${tijd(v)}</div><div style="color:#d8cebf;font-size:.88rem">${A.LOC[v.locatie]} · ${esc(v.functie)}${v.event_id && A.event(v.event_id) ? ' · ' + esc(A.event(v.event_id).naam) : ''}</div></div></div>`
       : `<div class="volgende"><div>Je hebt nog geen diensten ingepland.</div></div>`;
     // Ziek melden altijd in één tik bereikbaar (staat ook onder Vrij / ziek)
@@ -194,7 +194,7 @@
     const ev = d.event_id && A.event(d.event_id);
     const ruil = actieveRuil(d.id);
     const collegas = A.data.diensten.filter(x => x.datum === d.datum && x.id !== d.id && x.medewerker_id && x.locatie === d.locatie && G.overlap(x, d)).map(x => A.mwNaam(x.medewerker_id)).filter((n, i, l) => l.indexOf(n) === i);
-    return `<div class="item ${klasse || ''}"><div class="datumblok ${d.locatie}"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small></div>
+    return `<div class="item ${klasse || ''}"><div class="datumblok ${d.locatie}"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small><small class=\"mnd\">${A.mndKort(d.datum)}</small></div>
       <div style="min-width:0"><div class="wie">${tijd(d)} <span class="label ${d.locatie === 'zalen' ? 'zaal' : 'caf'}">${A.LOC[d.locatie]}</span></div>
       <div class="meta">${esc(A.datumLang(d.datum))} · ${esc(d.functie)}${ev ? ' · 🎉 ' + esc(ev.naam) : ''}</div>
       ${collegas.length ? `<div class="meta">Met: ${collegas.map(esc).join(', ')}</div>` : ''}
@@ -229,16 +229,16 @@
       ...komend.map(d => ({ datum: d.datum, start: d.start, html: (() => { const r = actieveRuil(d.id);
         return dienstItem(d, r ? (r.van_id === ik.id ? `<button class="knop klein" data-intrek="${r.id}">Intrekken</button>` : '') : '',
           ); })() })),
-      ...mijnOpgegeven().map(e => { const bev = (mijnReactie(e) || {}).bevestigd_functie; return { datum: e.datum, start: e.start, html: `<div class="item ${bev ? '' : 'onbevestigd'}"><div class="datumblok zalen"><b>${G.parse(e.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(e.datum)]}</small></div>
+      ...mijnOpgegeven().map(e => { const bev = (mijnReactie(e) || {}).bevestigd_functie; return { datum: e.datum, start: e.start, html: `<div class="item ${bev ? '' : 'onbevestigd'}"><div class="datumblok zalen"><b>${G.parse(e.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(e.datum)]}</small><small class=\"mnd\">${A.mndKort(e.datum)}</small></div>
         <div style="min-width:0"><div class="wie">${esc(e.start)}–${esc(e.eind)} <span class="label zaal">${A.LOC.zalen}</span></div>
         <div class="meta">${esc(A.datumLang(e.datum))} · 🎉 ${esc(e.naam)}</div>
         <div class="meta">${bev ? `<b style="color:var(--ok)">✓ Bevestigd</b>${bev !== 'bevestigd' ? ' · ' + esc(bev) : ''}` : '⏳ Jij kunt – nog niet bevestigd'}</div>
         ${bev && (mijnReactie(e) || {}).aangeboden ? '<div class="meta" style="color:var(--let)">🔁 Aangeboden om te ruilen</div>' : ''}</div></div>` }; })
-      ,...mijnVoorlopig().map(d => ({ datum: d.datum, start: d.start, html: `<div class="item onbevestigd"><div class="datumblok ${d.locatie === 'zalen' ? 'zalen' : 'cafetaria'}"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small></div>
+      ,...mijnVoorlopig().map(d => ({ datum: d.datum, start: d.start, html: `<div class="item onbevestigd"><div class="datumblok ${d.locatie === 'zalen' ? 'zalen' : 'cafetaria'}"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small><small class=\"mnd\">${A.mndKort(d.datum)}</small></div>
         <div style="min-width:0"><div class="wie">${esc(d.start)}–${esc(d.eind)} <span class="label ${d.locatie === 'zalen' ? 'zaal' : 'caf'}">${A.LOC[d.locatie]}</span></div>
         <div class="meta">${esc(A.datumLang(d.datum))} · ${esc(d.functie)}</div>
         <div class="meta">⏳ Voorlopig ingepland – rooster nog niet definitief</div></div></div>` }))
-      ,...cafGroepen().filter(g => g.kan === true).map(({ d }) => ({ datum: d.datum, start: d.start, html: `<div class="item onbevestigd"><div class="datumblok cafetaria"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small></div>
+      ,...cafGroepen().filter(g => g.kan === true).map(({ d }) => ({ datum: d.datum, start: d.start, html: `<div class="item onbevestigd"><div class="datumblok cafetaria"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small><small class=\"mnd\">${A.mndKort(d.datum)}</small></div>
         <div style="min-width:0"><div class="wie">${esc(d.start)}–${esc(d.eind)} <span class="label caf">${A.LOC.cafetaria}</span></div>
         <div class="meta">${esc(A.datumLang(d.datum))} · ${esc(d.functie)}</div>
         <div class="meta">⏳ Jij kunt – nog niet bevestigd</div></div></div>` }))
@@ -261,12 +261,12 @@
   function tBeschikbaar() {
     const open = openVoorMij(), uitvragen = mijnUitvragen(), caf = cafGroepen();
     const cafItem = g => { const d = g.d;
-      return `<div class="item" style="flex-wrap:wrap"><div class="datumblok cafetaria"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small></div>
+      return `<div class="item" style="flex-wrap:wrap"><div class="datumblok cafetaria"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small><small class=\"mnd\">${A.mndKort(d.datum)}</small></div>
         <div style="flex:1;min-width:150px"><div class="wie">${esc(d.start)}–${esc(d.eind)} · ${esc(d.functie)}</div><div class="meta">${esc(A.datumLang(d.datum))}${g.ids.length > 1 ? ` · ${g.ids.length} plekken` : ''}</div></div>
         ${knopSchuif(`data-dreac="${g.ids.join(',')}"`, g.kan === null ? 'leeg' : g.kan ? 'ja' : 'nee', 'Kun je op ' + esc(A.datumKort(d.datum)) + ' ' + esc(d.start))}</div>`; };
     const cafMaanden = [...new Set(caf.map(g => g.maand))];
     const uitvraagItem = e => { const r = mijnReactie(e); const fns = [...new Set((e.bezetting || []).map(b => b.functie))].filter(f => (ik.functies || []).includes(f));
-      return `<div class="item" style="flex-wrap:wrap"><div class="datumblok zalen"><b>${G.parse(e.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(e.datum)]}</small></div>
+      return `<div class="item" style="flex-wrap:wrap"><div class="datumblok zalen"><b>${G.parse(e.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(e.datum)]}</small><small class=\"mnd\">${A.mndKort(e.datum)}</small></div>
         <div style="flex:1;min-width:150px"><div class="wie">${esc(e.naam)}</div><div class="meta">${esc(A.datumLang(e.datum))} · ${esc(e.start)}–${esc(e.eind)}${fns.length ? ' · ' + fns.map(esc).join('/') : ''}</div>
         ${(() => { // plekken met een andere tijd dan het feest (bv. Bar 19:30) apart laten zien
           const afw = (e.bezetting || []).filter(b => fns.includes(b.functie) && ((b.start && b.start !== e.start) || (b.eind && b.eind !== e.eind)));
@@ -291,7 +291,7 @@
     const openBlok = ({ d, regels }) => { const ev = d.event_id && A.event(d.event_id);
       const zeiNee = ev && (mijnReactie(ev) || {}).kan === false;
       const tijden = [...new Set([...regels.values()].map(l => tijd(l[0])))];
-      return `<div class="item open-blok"><div class="datumblok ${d.locatie}"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small></div>
+      return `<div class="item open-blok"><div class="datumblok ${d.locatie}"><b>${G.parse(d.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(d.datum)]}</small><small class=\"mnd\">${A.mndKort(d.datum)}</small></div>
         <div style="min-width:0;flex:1"><div class="wie">${ev ? '🎉 ' + esc(ev.naam) : A.LOC[d.locatie]}</div>
           <div class="meta">${esc(A.datumLang(d.datum))}${tijden.length === 1 ? ' · ' + tijden[0] : ''}${zeiNee ? ' · <b>je zei "kan niet", maar kun je toch? Pak hem op</b>' : ''}</div>
           ${[...regels.values()].map(l => { const x = l[0]; return `<div class="open-regel"><span><b>${l.length > 1 ? l.length + '× ' : ''}${esc(x.functie)}</b>${tijden.length > 1 ? ' <small>' + tijd(x) + '</small>' : ''}${A.beheerPlek(x) ? `<small class="ster">⭐ nu doet ${esc(A.mwNaam(x.medewerker_id))} dit</small>` : ''}</span><button class="knop klein primair" data-pak="${x.id}">Oppakken</button></div>`; }).join('')}</div></div>`; };
@@ -561,6 +561,15 @@
   }
   // Kan ik deze (open, of door Ricardo vrijgegeven) dienst nu oppakken?
   const magPakken = x => x.medewerker_id !== ik.id && x.datum >= G.today() && oppakbaar(x) && kanIk(x).ok;
+  // Open dienst die je niet kunt oppakken: kort laten zien waarom (in plaats van niets)
+  const waaromNiet = x => {
+    if (x.medewerker_id === ik.id || x.datum < G.today() || !oppakbaar(x)) return '';
+    const r = (kanIk(x).redenen || [])[0] || '';
+    const t = /functie/.test(r) ? 'niet jouw functie' : /werkt niet in/.test(r) ? 'niet jouw locatie' : /werkt dan al/.test(r) ? 'je werkt dan al'
+      : /max/.test(r) ? 'max. dagen bereikt' : /vrije dag|niet te kunnen|kan nooit/.test(r) ? 'je vrije dag' : /vrij/.test(r) ? 'je bent vrij' : /ziek/.test(r) ? 'ziek gemeld'
+      : /te jong|onder 1/.test(r) ? r : /oproepkracht|vaste kracht|vaste werkdag/.test(r) ? 'via Beschikbaar' : r;
+    return t ? `<span class="regel-niet" title="${esc(r)}">${esc(t)}</span>` : '';
+  };
   function dagBlok(dag, dicht) {
     const nu = G.today(), pub = A.isGepubliceerd(G.monthOf(dag));
     const ds = roosterDienstenOp(dag);
@@ -576,7 +585,7 @@
       ${!pub && !ds.length ? '<div class="regel zacht">Rooster nog niet bekend</div>' : ''}
       ${pub && dicht.has(dag) && roosterLoc !== 'zalen' ? `<div class="regel zacht">Cafetaria gesloten${dicht.get(dag) ? ' – ' + esc(dicht.get(dag)) : ''}</div>` : ''}
       ${evs.filter(e => A.eventZichtbaar(e)).map(e => `<div class="ev">🎉 ${esc(e.naam)} · ${esc(e.start)}–${esc(e.eind)}</div>`).join('')}
-      ${rijen.map(({ x, n }) => { const m = A.mw(x.medewerker_id); return `<div class="regel ${x.medewerker_id === ik.id ? 'mijn' : ''}"><span class="t">${tijd(x)}</span>${m ? `<span class="stip" style="background:${esc(m.kleur)}"></span>` : ''}<span style="flex:1">${m ? esc(m.naam) : `<b style="color:var(--fout)">Open${n > 1 ? ' ' + n + '×' : ''}</b>`}</span><span class="zacht" style="font-size:.8rem">${esc(x.functie)}</span><span class="label ${x.locatie === 'zalen' ? 'zaal' : 'caf'}" style="font-size:.65rem">${x.locatie === 'zalen' ? 'Zaal' : 'Caf'}</span>${magPakken(x) ? `<button class="knop klein primair regel-pak" type="button" data-pak="${x.id}">Oppakken</button>` : ''}</div>`; }).join('')}
+      ${rijen.map(({ x, n }) => { const m = A.mw(x.medewerker_id); return `<div class="regel ${x.medewerker_id === ik.id ? 'mijn' : ''}"><span class="t">${tijd(x)}</span>${m ? `<span class="stip" style="background:${esc(m.kleur)}"></span>` : ''}<span style="flex:1">${m ? esc(m.naam) : `<b style="color:var(--fout)">Open${n > 1 ? ' ' + n + '×' : ''}</b>`}</span><span class="zacht" style="font-size:.8rem">${esc(x.functie)}</span><span class="label ${x.locatie === 'zalen' ? 'zaal' : 'caf'}" style="font-size:.65rem">${x.locatie === 'zalen' ? 'Zaal' : 'Caf'}</span>${magPakken(x) ? `<button class="knop klein primair regel-pak" type="button" data-pak="${x.id}">Oppakken</button>` : waaromNiet(x)}</div>`; }).join('')}
       ${pub && !ds.length && !dicht.has(dag) ? '<div class="regel zacht">Geen diensten</div>' : ''}</div>`;
   }
 
@@ -667,7 +676,7 @@
     const aanbod = ruilAanbod();
     const aanMij = verzoekenAanMij();
     const fAanbod = feestAanbod(), mijnBev = mijnBevestigd();
-    const feestItem = (e, regel, knop) => `<div class="item"><div class="datumblok zalen"><b>${G.parse(e.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(e.datum)]}</small></div>
+    const feestItem = (e, regel, knop) => `<div class="item"><div class="datumblok zalen"><b>${G.parse(e.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(e.datum)]}</small><small class=\"mnd\">${A.mndKort(e.datum)}</small></div>
       <div style="min-width:0"><div class="wie">${esc(e.start)}–${esc(e.eind)} <span class="label zaal">${A.LOC.zalen}</span></div><div class="meta">${esc(A.datumLang(e.datum))} · 🎉 ${esc(e.naam)}</div>${regel}</div><div class="rechts">${knop}</div></div>`;
     const mijn = A.data.ruilverzoeken.filter(r => r.van_id === ik.id || r.naar_id === ik.id).sort((a, b) => (b.aangemaakt_op || '').localeCompare(a.aangemaakt_op || '')).slice(0, 12);
     const mijnKomend = mijnDiensten().filter(d => d.datum >= G.today() && !actieveRuil(d.id));

@@ -24,6 +24,7 @@
   App.mw = id => (App.data.medewerkers || []).find(m => m.id === id);
   // De baas zelf (niet-actieve medewerker met notitie 'Beheer'): zijn plekken blijven open voor personeel
   App.isBeheer = m => !!m && /^beheer/i.test(m.notitie || '');
+  App.mndKort = datum => ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'][+String(datum).slice(5, 7) - 1] || '';
   App.beheerPlek = d => !!d && !!d.medewerker_id && App.isBeheer(App.mw(d.medewerker_id));
   // Plek van de baas die het personeel mag overnemen (per functie in te stellen; standaard ja)
   App.baasOverneembaar = d => App.beheerPlek(d) && G.baasOverneembaar(d, d.event_id && App.event(d.event_id));

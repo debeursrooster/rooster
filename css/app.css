@@ -581,3 +581,6 @@ details.paneel[open] > summary::before { content: '▾'; }
 .mk-naam { font-size: .62rem; font-weight: 800; color: var(--inkt); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .15em; }
 .mk-tijd.eind { color: var(--zacht); }
 .regel .regel-pak { flex: none; margin-left: .3em; padding: .25em .6em; font-size: .78rem; min-height: 0; }
+
+.datumblok small.mnd { display: block; font-weight: 600; text-transform: lowercase; font-size: .66rem; opacity: .8; margin-top: .05em; }
+.regel .regel-niet { flex: none; margin-left: .3em; font-size: .72rem; color: var(--zacht); background: #f1ebe1; border-radius: 999px; padding: .15em .55em; white-space: nowrap; }
