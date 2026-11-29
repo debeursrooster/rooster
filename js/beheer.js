@@ -80,6 +80,28 @@
     for (const x of acties.filter(x => tekst[x.actie])) A.toast('Rooster ' + A.maandNaam(x.maand) + ' ' + tekst[x.actie], 'ok');
     window.addEventListener('hashchange', route);
     route();
+    // Vanzelf verversen: elke 30 seconden, als je terugkomt in de app, en meteen bij een pushbericht.
+    // Alleen opnieuw tekenen als er echt iets veranderd is, en niet terwijl je iets aan het invullen bent.
+    const handtekening = () => { const t = JSON.stringify(A.data); let h = 0; for (let i = 0; i < t.length; i += 7) h = (h * 31 + t.charCodeAt(i)) | 0; return t.length + ':' + h; };
+    let vorige = handtekening(), bezigMet = false;
+    const ververs = async () => {
+      if (bezigMet || document.hidden) return;
+      const bezig = document.querySelector('.modal-bg') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+      if (bezig) return;
+      bezigMet = true;
+      try {
+        const oudeMeldingen = new Set(A.data.meldingen.filter(m => !m.medewerker_id).map(m => m.id));
+        await A.reload();
+        const nu = handtekening(); if (nu === vorige) return; vorige = nu;
+        const nieuw = A.data.meldingen.filter(m => !m.medewerker_id && !oudeMeldingen.has(m.id));
+        if (document.querySelector('.modal-bg') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) return;
+        const y = window.scrollY; opnieuw(); window.scrollTo(0, y);
+        if (nieuw.length) A.toast(nieuw.length === 1 ? '🔔 ' + (nieuw[0].titel || nieuw[0].tekst) : `🔔 ${nieuw.length} nieuwe meldingen`, 'ok');
+      } catch (e) { } finally { bezigMet = false; }
+    };
+    setInterval(ververs, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) ververs(); });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'VERNIEUW') ververs(); });
   }
 
   function route() {

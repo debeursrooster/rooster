@@ -3,7 +3,7 @@
 // NIEUWE VERSIE UITBRENGEN: verhoog VERSIE hieronder én "versie" in versie.json.
 // Iedereen blijft op de oude versie tot hij zelf op "Bijwerken" tikt.
 // Kiest iemand "Later", dan komt de vraag terug bij de volgende keer openen.
-const VERSIE = "1.9.34";
+const VERSIE = "1.9.35";
 const PREFIX = "rooster-";
 const CACHE = PREFIX + VERSIE;
 const META = PREFIX + "meta";
@@ -90,6 +90,8 @@ self.addEventListener("fetch", e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data && e.data.text() }; }
+  // open schermen van de app meteen laten verversen
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.forEach(c => { try { c.postMessage({ type: 'VERNIEUW' }); } catch (x) { } }));
   e.waitUntil(self.registration.showNotification(d.title || 'Rooster', {
     body: d.body || '',
     icon: 'icon-192.png',

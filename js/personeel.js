@@ -89,6 +89,7 @@
     // regelmatig verversen
     document.addEventListener('visibilitychange', () => { if (!document.hidden) ververs(); });
     setInterval(() => { if (!document.hidden && !document.querySelector('.modal-bg')) ververs(); }, 60000);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'VERNIEUW' && !document.querySelector('.modal-bg')) ververs(); });
   }
   async function ververs() {
     try { await A.reload(); ik = A.mw(ik.id); if (!ik || ik.actief === false) { localStorage.removeItem('rooster_mw'); return location.reload(); } teken(); }

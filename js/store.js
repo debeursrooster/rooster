@@ -133,7 +133,7 @@
     return {
       modus: 'demo',
       async isVeilig() { return false; }, async publiek() { return null; }, async login() { return null; }, zetAuth() { },
-      async all(t) { return clone(load(t)); },
+      async all(t) { delete mem[t]; return clone(load(t)); },   // altijd vers uit de browser (ook wijzigingen uit een ander venster)
       async insert(t, rows) {
         const arr = (Array.isArray(rows) ? rows : [rows]).map(r => ({ ...r, id: r.id || uuid() }));
         load(t).push(...clone(arr)); save(t); return arr;
