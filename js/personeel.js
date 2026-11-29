@@ -549,7 +549,9 @@
         if (r) await Store.update('event_reacties', r.id, { kan: true, tijd });
         else await Store.insert('event_reacties', { event_id: e.id, medewerker_id: ik.id, kan: true, opmerking: '', tijd, eerste_tijd: tijd, bevestigd_functie: null, aangeboden: false });
       }
-      await A.melding(null, `${ik.naam} heeft de ${vanBaas ? 'plek van ' + A.mwNaam(nu.medewerker_id) : 'open dienst'} van ${A.datumLang(d.datum)} ${d.start}–${d.eind} (${d.functie}) opgepakt.`);
+      const ev = nu.event_id && A.event(nu.event_id);
+      await A.melding(null, `🙋 ${ik.naam} heeft de ${vanBaas ? 'plek van ' + A.mwNaam(nu.medewerker_id) : 'open dienst'} opgepakt: ${A.datumLang(d.datum)} ${d.start}–${d.eind}, ${d.functie} (${ev ? '🎉 ' + ev.naam : A.LOC[d.locatie]})${vrij ? (extra ? ' – als extra dag' : ' – op een vrije dag') : ''}.`,
+        { titel: `Dienst opgepakt: ${ik.naam}`, link: '#rooster' });
       await ververs(); A.toast('Top, je staat erop!', 'ok');
     });
   }

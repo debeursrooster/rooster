@@ -584,3 +584,4 @@ details.paneel[open] > summary::before { content: '▾'; }
 
 .datumblok small.mnd { display: block; font-weight: 600; text-transform: lowercase; font-size: .66rem; opacity: .8; margin-top: .05em; }
 .regel .regel-niet { flex: none; margin-left: .3em; font-size: .72rem; color: var(--zacht); background: #f1ebe1; border-radius: 999px; padding: .15em .55em; white-space: nowrap; }
+.paneel.opgepakt { border: 2px solid var(--ok-licht); }

@@ -207,10 +207,21 @@
     }
     const opletten = actieveMw().map(m => ({ m, st: personeelStats(m) })).filter(x => x.st.let.length);
 
+    // Diensten die het personeel zelf heeft opgepakt (sinds je ze voor het laatst als gezien hebt gemarkeerd)
+    let gezienOp = ''; try { gezienOp = localStorage.getItem('rooster_opgepakt_gezien') || ''; } catch (x) { }
+    const opgepakt = d.diensten.filter(x => x.opgepakt_op && x.medewerker_id && x.medewerker_id === x.opgepakt_door && x.opgepakt_op > gezienOp && x.datum >= G.addDays(nu, -1))
+      .sort((a, b) => b.opgepakt_op.localeCompare(a.opgepakt_op));
+    const opgepaktHtml = opgepakt.length ? `<div class="paneel opgepakt"><div class="paneel-kop"><h3>🙋 Opgepakt door personeel <span class="label ok">${opgepakt.length}</span></h3><button class="knop klein" type="button" id="oGezien">✓ Gezien</button></div>
+        ${opgepakt.slice(0, 8).map(x => { const m = A.mw(x.medewerker_id), e = x.event_id && A.event(x.event_id);
+          return `<div class="item klik" data-open="${x.id}" style="cursor:pointer"><div class="datumblok ${x.locatie}"><b>${G.parse(x.datum).getUTCDate()}</b><small>${A.DAG_KORT[G.weekday(x.datum)]}</small><small class="mnd">${A.mndKort(x.datum)}</small></div>
+            <div style="min-width:0"><div class="wie">${m ? `<span class="stip" style="background:${esc(m.kleur)}"></span> ` : ''}${esc(A.mwNaam(x.medewerker_id))} <span class="zacht" style="font-weight:400">pakte</span> ${esc(x.functie)} · ${tijd(x)}</div>
+              <div class="meta">${e ? '🎉 ' + esc(e.naam) : A.LOC[x.locatie]} · opgepakt ${esc(new Date(x.opgepakt_op).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div></div></div>`; }).join('')}
+        ${opgepakt.length > 8 ? `<p class="zacht" style="margin:.4em 0 0">en nog ${opgepakt.length - 8}…</p>` : ''}</div>` : '';
     hoofd.innerHTML = `
       <div id="oPush"></div>
       <div class="kop"><div><h1>Goedendag${d.instellingen.beheer_naam ? ' ' + esc(d.instellingen.beheer_naam) : ''} 👋</h1><span class="zacht">${esc(A.datumLang(nu))}</span></div>
         <div class="acties"><button class="knop" id="oZiek" type="button">🤒 Iemand belde: ziek</button><button class="knop" id="oBericht" type="button">🔔 Bericht aan personeel</button><a class="knop" href="#zalen">+ Feest</a></div></div>
+      ${opgepaktHtml}
       <div class="paneel taken"><div class="paneel-kop"><h3>✅ Te doen</h3></div>
         ${taken.length ? taken.map(([ga, ic, wat, sub, kl, maand, loc, ev]) => `<a class="taak ${kl}" href="${ga.startsWith('#') ? ga : '#' + ga}" ${maand ? `data-maand="${maand}"` : ''} ${loc ? `data-loc="${loc}"` : ''} ${ev ? `data-taakev="${ev}"` : ''}><span class="taak-ic">${ic}</span><span class="taak-tekst"><b>${esc(wat)}</b><small>${esc(sub)}</small></span><span class="taak-pijl">›</span></a>`).join('')
           : '<div class="leeg"><span class="groot">🎉</span>Niets te doen. Alles is geregeld!</div>'}
@@ -240,6 +251,7 @@
         ${(() => { const ms = d.meldingen.filter(m => !m.medewerker_id).sort((a, b) => (b.tijd || '').localeCompare(a.tijd || '')).slice(0, 10);
           return ms.length ? ms.map(m => `<div class="item ${m.gelezen ? '' : 'ongelezen'}"><div><div class="tekst">${esc(m.tekst)}</div><div class="meta">${A.tijdGeleden(m.tijd)}</div></div></div>`).join('') : '<div class="leeg">Geen meldingen</div>'; })()}
       </details>`;
+    const og = hoofd.querySelector('#oGezien'); if (og) og.onclick = () => { try { localStorage.setItem('rooster_opgepakt_gezien', new Date().toISOString()); } catch (x) { } pOverzicht(); };
     hoofd.querySelectorAll('[data-maand]').forEach(a => a.addEventListener('click', () => { staat.maand = a.dataset.maand; if (a.dataset.loc) staat.loc = a.dataset.loc; }));
     hoofd.querySelectorAll('[data-taakev]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); eventModal(A.event(a.dataset.taakev)); }));
     hoofd.querySelectorAll('a.taak[href^="#aanvragen/"]').forEach(a => a.addEventListener('click', () => { staat.aanvraagTab = a.getAttribute('href').split('/')[1]; }));
