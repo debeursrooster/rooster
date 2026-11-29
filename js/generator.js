@@ -469,7 +469,7 @@
     const p = ctx.perMw[m.id] || { diensten: [] };
     const lijst = p.diensten.filter(d => d !== slot && !(slot.id && d.id === slot.id));
     const nee = pastErbij(m, slot, lijst);
-    if (nee) return { ok: false, redenen: [nee] };
+    if (nee && !(opties.negeerMaxDagen && /max\. dagen/.test(nee))) return { ok: false, redenen: [nee] };
     const feest = ((ctx.bevestigd || {})[m.id] || []).find(e => e.id !== slot.event_id && G.overlap(e, slot));
     if (feest) return { ok: false, redenen: ['bevestigd voor ' + (feest.naam || 'een feest')] };
     if (opties.alleenOk) return { ok: true, score: 0, redenen: [] };
