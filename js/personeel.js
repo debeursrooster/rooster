@@ -570,10 +570,15 @@
   const waaromNiet = x => {
     if (x.medewerker_id === ik.id || x.datum < G.today() || !oppakbaar(x)) return '';
     const r = (kanIk(x).redenen || [])[0] || '';
+    // vrije dag, maar er is nóg een reden waarom het niet kan: die laten zien (anders lijkt het alsof de vrije dag het probleem is)
+    if (/vaste vrije dag|niet te kunnen/.test(r)) { const r2 = (kanIkOokOpVrijeDag(x).redenen || [])[0] || ''; if (r2) return `<span class="regel-niet" title="${esc(r2)}">${esc(kortReden(r2))}</span>`; }
+    return r ? `<span class="regel-niet" title="${esc(r)}">${esc(kortReden(r))}</span>` : '';
+  };
+  const kortReden = r => {
     const t = /functie/.test(r) ? 'niet jouw functie' : /werkt niet in/.test(r) ? 'niet jouw locatie' : /werkt dan al/.test(r) ? 'je werkt dan al'
       : /max/.test(r) ? 'max. dagen bereikt' : /vrije dag|niet te kunnen|kan nooit/.test(r) ? 'je vrije dag' : /vrij/.test(r) ? 'je bent vrij' : /ziek/.test(r) ? 'ziek gemeld'
       : /te jong|onder 1/.test(r) ? r : /oproepkracht|vaste kracht|vaste werkdag/.test(r) ? 'via Beschikbaar' : r;
-    return t ? `<span class="regel-niet" title="${esc(r)}">${esc(t)}</span>` : '';
+    return t;
   };
   function dagBlok(dag, dicht) {
     const nu = G.today(), pub = A.isGepubliceerd(G.monthOf(dag));
