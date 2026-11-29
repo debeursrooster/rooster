@@ -318,11 +318,11 @@
       const nu1 = stappen.findIndex(x => !x[2]);
       status = `<div class="statusbalk concept">⏳ <div><b>Het personeel geeft door wat ze kunnen.</b> Je hoeft niets te doen: de app maakt het rooster vanzelf af op <b>${esc(A.datumLang(pl.definitief))}</b>. Nu nog <b>${cafOpen.length} open cafetariadienst${cafOpen.length === 1 ? '' : 'en'}</b>.${vlZin}
           <ol class="tijdlijn">${stappen.map(([wat, dt, klaar, sub], i) => `<li class="${klaar ? 'klaar' : i === nu1 ? 'nu' : ''}"><b>${klaar ? '✓' : i === nu1 ? '●' : '○'} ${esc(wat)}</b> <small>${esc(A.datumKort(dt))}${sub ? ' · ' + esc(sub) : ''}</small></li>`).join('')}</ol></div>
-        <div class="acties">${(r.meldingen || []).length ? `<button class="knop klein" id="toonMeldingen">⚠️ ${(r.meldingen || []).length} opmerkingen van de planner</button>` : ''}<button class="knop klein" id="opnieuwRooster">🔄 Opnieuw maken</button><button class="knop klein" id="verwijderRooster">🗑 Weggooien</button><button class="knop primair" id="maakDefinitief">✅ Nu definitief maken</button>${terugKnop}${zalenKnop}</div></div>`;
+        <div class="acties">${(r.meldingen || []).length ? `<button class="knop klein" id="toonMeldingen">⚠️ ${(r.meldingen || []).length} opmerkingen van de planner</button>` : ''}<button class="knop klein" id="opnieuwRooster">🔄 ${{ cafetaria: 'Cafetaria opnieuw maken', zalen: 'Feesten opnieuw indelen' }[staat.loc] || 'Opnieuw maken'}</button><button class="knop klein" id="verwijderRooster">🗑 Weggooien</button><button class="knop primair" id="maakDefinitief">✅ Nu definitief maken</button>${terugKnop}${zalenKnop}</div></div>`;
     } else if (r.status === 'concept') {
       const cafOpenN = d.diensten.filter(x => x.maand === maand && x.locatie === 'cafetaria' && !x.medewerker_id).length;
       status = `<div class="statusbalk concept">📝 <div><b>Cafetaria: klaar om na te kijken</b> – het personeel ziet de cafetaria pas als jij op Versturen drukt. ${cafOpenN ? `<b>${cafOpenN} open cafetariadienst${cafOpenN > 1 ? 'en' : ''}.</b>` : 'Alle cafetariadiensten zijn ingevuld.'}${zalenZin}${nZalen ? '' : vlZin}</div>
-        <div class="acties">${(r.meldingen || []).length ? `<button class="knop klein" id="toonMeldingen">⚠️ ${(r.meldingen || []).length} opmerkingen van de planner</button>` : ''}<button class="knop klein" id="opnieuwRooster">🔄 Opnieuw maken</button><button class="knop klein" id="verwijderRooster">🗑 Weggooien</button>${terugKnop}${cafKnop}</div></div>`;
+        <div class="acties">${(r.meldingen || []).length ? `<button class="knop klein" id="toonMeldingen">⚠️ ${(r.meldingen || []).length} opmerkingen van de planner</button>` : ''}<button class="knop klein" id="opnieuwRooster">🔄 ${{ cafetaria: 'Cafetaria opnieuw maken', zalen: 'Feesten opnieuw indelen' }[staat.loc] || 'Opnieuw maken'}</button><button class="knop klein" id="verwijderRooster">🗑 Weggooien</button>${terugKnop}${cafKnop}</div></div>`;
     } else {
       status = `<div class="statusbalk gepubliceerd">✅ <div><b>Cafetaria verstuurd</b> ${r.gepubliceerd_op ? 'op ' + new Date(r.gepubliceerd_op).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' }) : ''} – personeel kan het zien. ${open ? `<b>${open} open dienst${open > 1 ? 'en' : ''}.</b>` : ''}${zalenZin}${nZalen ? '' : vlZin}</div>
         <div class="acties">${(r.meldingen || []).length ? `<button class="knop klein" id="toonMeldingen">⚠️ ${(r.meldingen || []).length}</button>` : ''}${zalenKnop}<button class="knop klein" id="deelWa">💬 Deel via WhatsApp</button>${terugKnop}</div></div>`;
@@ -362,7 +362,17 @@
       const res = await Uitvraag.cafDefinitief(Store, A.data, maand);
       await herlaad(); A.toast(`${res.gevuld} dienst(en) verdeeld${res.open ? ', ' + res.open + ' nog open' : ''}`, 'ok'); pRooster();
     });
-    if (k('opnieuwRooster')) k('opnieuwRooster').onclick = async e => { if (await A.bevestig('Opnieuw maken', 'Alle diensten van ' + A.maandNaam(maand) + ' worden opnieuw verdeeld. Handmatige wijzigingen gaan verloren. Feesten die al zijn ingedeeld blijven staan.', 'Opnieuw maken')) A.bezig(e.target, () => maakRooster(maand, true)); };
+    if (k('opnieuwRooster')) k('opnieuwRooster').onclick = async e => {
+      // volgt het tabblad: Cafetaria = alleen cafetaria, Zalen = alleen feesten, Alles = allebei
+      const wat = staat.loc === 'cafetaria' ? 'caf' : staat.loc === 'zalen' ? 'zalen' : 'alles';
+      const fz = feestenOpnieuw(maand);
+      const tekst = { caf: `Alleen de <b>cafetaria</b> van ${esc(A.maandNaam(maand))} wordt opnieuw verdeeld. Het zalencentrum blijft zoals het is.`,
+        zalen: fz.length ? `Alleen de <b>feesten</b> van ${esc(A.maandNaam(maand))} die nog niet verstuurd zijn, worden opnieuw ingedeeld: ${fz.map(x => esc(x.naam)).join(', ')}. De cafetaria blijft zoals hij is.` : '',
+        alles: `De <b>cafetaria</b> én de <b>feesten</b> van ${esc(A.maandNaam(maand))} die nog niet verstuurd zijn, worden opnieuw verdeeld.` }[wat];
+      if (!tekst) return A.toast('Er zijn deze maand geen feesten die opnieuw ingedeeld kunnen worden (al verstuurd of de oproep loopt nog)');
+      if (await A.modal('Opnieuw maken', `<p>${tekst}</p><p class="zacht">Handmatige wijzigingen daarin gaan verloren. Verstuurde feesten en feesten waarvoor de oproep nog loopt, blijven staan.</p>`,
+        [{ label: 'Annuleren', waarde: false }, { label: 'Opnieuw maken', soort: 'primair', waarde: true }])) A.bezig(e.target, () => maakRooster(maand, true, wat));
+    };
     if (k('verwijderRooster')) k('verwijderRooster').onclick = async () => { if (await A.bevestig('Rooster weggooien', 'Het rooster (nog niet verstuurd) voor ' + A.maandNaam(maand) + ' wordt verwijderd.', 'Weggooien')) { await verwijderMaandDiensten(maand); await Store.remove('roosters', r.id); await herlaad(); pRooster(); } };
     if (k('publiceer')) k('publiceer').onclick = e => A.bezig(e.currentTarget, () => publiceer(maand, 'caf'));
     if (k('publiceerAlles')) k('publiceerAlles').onclick = e => A.bezig(e.currentTarget, () => publiceer(maand, 'alles'));
@@ -382,11 +392,31 @@
   async function verwijderMaandDiensten(maand) {
     for (const x of A.data.diensten.filter(x => x.maand === maand && !G.dienstVast(x, A.data))) await Store.remove('diensten', x.id);
   }
-  async function maakRooster(maand, opnieuw) {
-    if (opnieuw) await verwijderMaandDiensten(maand);
+  // Feesten die bij 'Opnieuw maken' opnieuw ingedeeld mogen worden: nog niet verstuurd en geen lopende oproep
+  const feestenOpnieuw = maand => A.data.zalen_events.filter(e => G.monthOf(e.datum) === maand && e.datum >= G.today()
+    && (e.status === 'concept' || (!e.status && !A.isGepubliceerd(maand))) && (e.bezetting || []).length);
+  async function feestenOpnieuwIndelen(maand) {
+    const evs = feestenOpnieuw(maand); if (!evs.length) return 0;
+    const ids = new Set(evs.map(e => e.id));
+    for (const x of A.data.diensten.filter(x => ids.has(x.event_id))) await Store.remove('diensten', x.id);
+    await herlaad();
+    const res = G.planEvents(evs.map(e => A.event(e.id)), A.data);
+    if (res.diensten.length) await Store.insert('diensten', res.diensten);
+    return evs.length;
+  }
+  async function maakRooster(maand, opnieuw, wat) {
+    wat = wat || 'alles';
+    // feesten (bij Zalen en Alles)
+    if (opnieuw && wat !== 'caf') {
+      const n = await feestenOpnieuwIndelen(maand);
+      if (wat === 'zalen') { await herlaad(); A.toast(`${n} feest${n === 1 ? '' : 'en'} opnieuw ingedeeld`, 'ok'); return pRooster(); }
+    }
+    // cafetaria (bij Cafetaria en Alles); de feestdiensten blijven staan
+    if (opnieuw) for (const x of A.data.diensten.filter(x => x.maand === maand && !x.event_id)) await Store.remove('diensten', x.id);
     await herlaad();
     const r0 = A.rooster(maand);
-    const res = r0 && r0.status === 'voorlopig' ? G.generateVoorlopig(maand, A.data) : G.generateMonth(maand, A.data);
+    const cafOpties = opnieuw ? { zalen: false } : {};
+    const res = r0 && r0.status === 'voorlopig' ? G.generateVoorlopig(maand, A.data, cafOpties) : G.generateMonth(maand, A.data, cafOpties);
     await Store.insert('diensten', res.diensten);
     const r = A.rooster(maand);
     const rec = { status: r ? r.status : 'concept', gegenereerd_op: new Date().toISOString(), meldingen: res.meldingen };

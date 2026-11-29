@@ -139,6 +139,10 @@ Let op: verander je daarna de datum, tijden of bezetting van het hele feest, dan
 
 **Tijden in de voorspelling.** Terwijl de oproep van een feest loopt, kun je in *Zo staat het nu (voorlopig)* al tijden aanpassen: per plek (de regel in de bezetting wordt gesplitst, bv. 1× Bar 18:00 en 1× Bar 20:00) en per persoon voor wie vaststaat (bevestigd, de baas, inhuur; bewaard in de bezetting als `tijden`). Dat blijft staan bij het indelen. Verschillende begintijden kunnen ook direct bij *Benodigd personeel* met meerdere regels voor dezelfde functie.
 
+**Rooster: inzoomen, Ricardo zelf, ruilen en slepen.** Tik in de kalender op een dag om alleen die dag te zien (◀ ▶ voor vorige/volgende dag). In elke dienst staat **⭐ Ricardo zelf**, met direct erbij het vinkje *Personeel mag deze dienst overnemen* (uit = ⭐🔒, hij houdt hem zelf; kolom `diensten.baas_overname`, `update-1.9.23.sql`). Kies je iemand anders voor een dienst, dan kies je meteen: overnemen, ruilen met een dienst van die persoon, de ander naar een open plek, of de andere dienst van die persoon open zetten. Daarnaast **🔁 Ruilen met een collega** in het dienstvenster en **slepen** in de kalender (naam op andere dienst = ruilen, op open plek = verplaatsen).
+
+**Opnieuw maken volgt het tabblad.** Cafetaria = alleen de cafetariadiensten opnieuw (feestdiensten blijven en tellen mee), Zalen = alleen feesten die nog niet verstuurd zijn opnieuw indelen (status concept, of zonder oproep in een niet-verstuurde maand), Alles = allebei.
+
 **Wat er gebeurt na het publiceren:**
 - *Automatisch versturen*: wil de eigenaar niet eerst controleren, zet dan bij Instellingen *"Automatisch gemaakt rooster meteen versturen"* aan. Dat geldt voor maandroosters en voor feesten.
 - *Vrij goedkeuren* → als iemand al stond ingepland, zoekt de app zelf een vervanger en laat zien wie dat wordt.

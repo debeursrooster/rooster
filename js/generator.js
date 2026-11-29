@@ -721,9 +721,11 @@
 
   // Complete maand maken. Bestaande diensten uit andere maanden tellen mee voor overlap.
   G.generateMonth = function (maand, data, opties) {
-    const slots = G.buildSlots(maand, data);
+    opties = opties || {};
+    const slots = G.buildSlots(maand, data, { zalen: opties.zalen });
     // andere maanden + diensten van feesten die al via de uitvraag zijn vastgezet tellen mee
-    const elders = (data.diensten || []).filter(d => d.maand !== maand || G.dienstVast(d, data));
+    // (alleen de cafetaria opnieuw: alle feestdiensten van deze maand blijven staan en tellen mee)
+    const elders = (data.diensten || []).filter(d => d.maand !== maand || G.dienstVast(d, data) || (opties.zalen === false && d.event_id));
     // Cafetaria: oproepkrachten (geen contracturen en geen vaste werkdagen) worden nooit vanzelf ingepland.
     // Zij kiezen zelf: via de uitvraag ("Ik kan") of door een open dienst op te pakken.
     return G.plan(slots, data, elders, { cafFase: 'vast', ...(opties || {}) });
