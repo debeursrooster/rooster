@@ -13,6 +13,34 @@
   P.isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   P.isAndroid = () => /Android/i.test(navigator.userAgent);
   P.standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  // Welke browser? (voor de juiste installatie-uitleg)
+  P.browser = () => {
+    const u = navigator.userAgent;
+    if (/SamsungBrowser/i.test(u)) return 'samsung';
+    if (/EdgA|EdgiOS|Edg\//i.test(u)) return 'edge';
+    if (/Firefox|FxiOS/i.test(u)) return 'firefox';
+    if (/OPR\/|Opera|OPT\//i.test(u)) return 'opera';
+    if (/CriOS|Chrome/i.test(u)) return 'chrome';
+    if (/Safari/i.test(u)) return 'safari';
+    return 'anders';
+  };
+  P.browserNaam = () => ({ samsung: 'Samsung Internet', edge: 'Edge', firefox: 'Firefox', opera: 'Opera', chrome: 'Chrome', safari: 'Safari' }[P.browser()] || 'je browser');
+  // Stap voor stap installeren, per browser (als de browser zelf geen installeerknop aanbiedt)
+  P.installUitleg = (naamApp) => {
+    const b = P.browser(), ios = P.isIOS();
+    const stap = (...l) => `<ol class="push-stappen">${l.map(x => `<li>${x}</li>`).join('')}</ol>`;
+    if (ios) {
+      if (b === 'safari') return stap('Tik onderaan op de <b>Deel-knop</b> <span class="push-ic" aria-hidden="true">⬆︎</span> (vierkantje met pijl omhoog).', 'Scroll naar beneden en kies <b>Zet op beginscherm</b>, en tik op <b>Voeg toe</b>.', `Open de app <b>${naamApp}</b> vanaf je beginscherm en zet daar de meldingen aan.`);
+      return stap(`Tik in ${P.browserNaam()} op de <b>Deel-knop</b> <span class="push-ic" aria-hidden="true">⬆︎</span>${b === 'chrome' ? ' (rechtsboven in de adresbalk)' : b === 'edge' ? ' (via het menu ⋯ onderaan)' : ''}.`, 'Kies <b>Zet op beginscherm</b> en tik op <b>Voeg toe</b>.', `Open de app <b>${naamApp}</b> vanaf je beginscherm.`)
+        + '<small class="zacht">Lukt het niet (ouder iOS dan 16.4)? Open deze pagina dan in <b>Safari</b> en doe het daar.</small>';
+    }
+    if (b === 'samsung') return stap('Tik onderaan op het menu <b>☰</b> (drie streepjes).', 'Kies <b>Pagina toevoegen aan</b> en dan <b>Startscherm</b>.', 'Of: tik op het <b>installeer-icoontje</b> ⬇ in de adresbalk als dat er staat.');
+    if (b === 'edge') return stap('Tik onderaan op het menu <b>⋯</b>.', 'Kies <b>Toevoegen aan telefoon</b> of <b>App installeren</b>.', 'Bevestig met <b>Installeren</b>.');
+    if (b === 'firefox') return stap('Tik op het menu <b>⋮</b> (drie puntjes).', 'Kies <b>Installeren</b> of <b>Toevoegen aan startscherm</b>.', 'Bevestig met <b>Toevoegen</b>.');
+    if (b === 'opera') return stap('Tik op het menu <b>⋮</b>.', 'Kies <b>Toevoegen aan</b> en dan <b>Startscherm</b>.');
+    if (b === 'chrome') return stap('Tik rechtsboven op <b>⋮</b> (drie puntjes).', 'Kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b>.', 'Bevestig met <b>Installeren</b>.');
+    return stap('Open het menu van je browser.', 'Kies <b>Toevoegen aan startscherm</b> of <b>App installeren</b>.') + '<small class="zacht">Staat dat er niet? Open deze pagina dan in <b>Chrome</b>.</small>';
+  };
   P.ondersteund = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
   // ---------- installeren ----------
@@ -113,21 +141,14 @@
     const naamApp = o.rol === 'beheer' ? 'Beheer' : 'Rooster';
 
     let install = '';
-    if (!sa && ios) {
-      install = `<div class="push-blok">
-        <b>📲 App op je iPhone zetten</b>
-        <ol class="push-stappen">
-          <li>Open deze pagina in <b>Safari</b>.</li>
-          <li>Tik onderaan op de <b>Deel-knop</b> <span class="push-ic" aria-hidden="true">⬆︎</span> (vierkantje met pijl omhoog).</li>
-          <li>Scroll naar beneden en kies <b>Zet op beginscherm</b>, en tik op <b>Voeg toe</b>.</li>
-          <li>Open de app <b>${naamApp}</b> vanaf je beginscherm en zet daar de meldingen aan.</li>
-        </ol>
-        <small class="zacht">Op een iPhone werken meldingen alleen in de app op het beginscherm (iOS 16.4 of nieuwer).</small></div>`;
-    } else if (!sa && P.kanInstalleren()) {
-      install = `<div class="push-blok"><b>📲 App installeren</b><p class="zacht">Zet ${o.rol === 'beheer' ? 'het beheer' : 'het rooster'} als app op je telefoon, dan heb je het altijd bij de hand.</p>
+    if (!sa && P.kanInstalleren()) {
+      // de browser biedt zelf installeren aan (Chrome, Edge, Samsung Internet op Android, Chrome/Edge op de pc)
+      install = `<div class="push-blok"><b>📲 App installeren</b><p class="zacht">Zet ${o.rol === 'beheer' ? 'het beheer' : 'het rooster'} als app op je ${ios || P.isAndroid() ? 'telefoon' : 'computer'}, dan heb je het altijd bij de hand.</p>
         <button class="knop primair" data-push="installeer">📲 App installeren</button></div>`;
-    } else if (!sa && P.isAndroid()) {
-      install = `<div class="push-blok"><b>📲 App installeren</b><p class="zacht" style="margin:0">Tik in Chrome rechtsboven op <b>⋮</b> en kies <b>App installeren</b> of <b>Toevoegen aan startscherm</b>.</p></div>`;
+    } else if (!sa && (ios || P.isAndroid())) {
+      install = `<div class="push-blok"><b>📲 App op je ${ios ? 'iPhone' : 'telefoon'} zetten</b> <span class="zacht">(${esc(P.browserNaam())})</span>
+        ${P.installUitleg(naamApp)}
+        ${ios ? '<small class="zacht" style="display:block">Op een iPhone werken meldingen alleen in de app op het beginscherm (iOS 16.4 of nieuwer).</small>' : ''}</div>`;
     }
 
     let push = '';
@@ -141,7 +162,7 @@
         ? 'Ga naar <b>Instellingen → Meldingen → ' + naamApp + '</b> en zet <b>Sta meldingen toe</b> aan.'
         : 'Tik op het slotje of ⓘ naast het webadres (of houd het app-icoon ingedrukt → <b>App-info</b>), kies <b>Meldingen</b> en zet ze aan. Kom daarna terug en ververs de pagina.'}</p></div>`;
     else if (status === 'ios-beginscherm') push = install ? '' : `<div class="push-blok"><b>🔔 Meldingen</b><p class="zacht" style="margin:0">Zet de app eerst op je beginscherm.</p></div>`;
-    else if (status === 'niet-ondersteund') push = `<div class="push-blok"><b>🔔 Meldingen</b><p class="zacht" style="margin:0">Deze browser kan geen meldingen ontvangen. Gebruik <b>Chrome</b> op Android of <b>Safari</b> op de iPhone.</p></div>`;
+    else if (status === 'niet-ondersteund') push = `<div class="push-blok"><b>🔔 Meldingen</b><p class="zacht" style="margin:0">${esc(P.browserNaam())} kan hier geen meldingen ontvangen. Gebruik op Android <b>Chrome</b>, <b>Edge</b>, <b>Samsung Internet</b> of <b>Firefox</b>, en op de iPhone de app op je beginscherm.</p></div>`;
     else if (status === 'demo') push = `<div class="push-blok"><b>🔔 Meldingen</b><p class="zacht" style="margin:0">Werkt pas als de app aan de database gekoppeld is (niet in demo-modus).</p></div>`;
     else if (status === 'geen-sleutel') push = `<div class="push-blok"><b>🔔 Meldingen</b><p class="zacht" style="margin:0">Vul <code>VAPID_PUBLIC_KEY</code> in bij <code>js/config.js</code>.</p></div>`;
 
