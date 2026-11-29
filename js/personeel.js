@@ -535,7 +535,8 @@
   }
 
   async function pakOpen(d, knop) {
-    if (!await A.bevestig('Dienst oppakken', `Wil je werken op ${A.datumLang(d.datum)}, ${d.start}–${d.eind} (${A.LOC[d.locatie]}, ${d.functie})?`, 'Ja, ik werk')) return;
+    const vrij = !kanIk(d).ok && opVrijeDag(d);
+    if (!await A.bevestig('Dienst oppakken', `${vrij ? 'Dit is je vrije dag. ' : ''}Wil je werken op ${A.datumLang(d.datum)}, ${d.start}–${d.eind} (${A.LOC[d.locatie]}, ${d.functie})?`, 'Ja, ik werk')) return;
     await A.bezig(knop, async () => {
       await A.reload();
       const nu = A.data.diensten.find(x => x.id === d.id);
@@ -560,7 +561,11 @@
       .sort((a, b) => (a.locatie === b.locatie ? 0 : a.locatie === 'cafetaria' ? -1 : 1) || G.min(a.start) - G.min(b.start));
   }
   // Kan ik deze (open, of door Ricardo vrijgegeven) dienst nu oppakken?
-  const magPakken = x => x.medewerker_id !== ik.id && x.datum >= G.today() && oppakbaar(x) && kanIk(x).ok;
+  // Op je vrije dag mag je een dienst wél oppakken als je wilt (je krijgt dan eerst de vraag of je zeker weet)
+  const kanIkOokOpVrijeDag = d => { const ctx = G.context(A.data, A.data.diensten.filter(x => x.id !== d.id));
+    return G.beoordeel(ctx, ik, { ...d, medewerker_id: null }, { negeerUitvraag: true, negeerReactie: true, alleenOk: true, negeerVrijeDag: true }); };
+  const opVrijeDag = x => { const r = (kanIk(x).redenen || [])[0] || ''; return /vaste vrije dag|niet te kunnen/.test(r) && kanIkOokOpVrijeDag(x).ok; };
+  const magPakken = x => x.medewerker_id !== ik.id && x.datum >= G.today() && oppakbaar(x) && (kanIk(x).ok || opVrijeDag(x));
   // Open dienst die je niet kunt oppakken: kort laten zien waarom (in plaats van niets)
   const waaromNiet = x => {
     if (x.medewerker_id === ik.id || x.datum < G.today() || !oppakbaar(x)) return '';
@@ -585,7 +590,7 @@
       ${!pub && !ds.length ? '<div class="regel zacht">Rooster nog niet bekend</div>' : ''}
       ${pub && dicht.has(dag) && roosterLoc !== 'zalen' ? `<div class="regel zacht">Cafetaria gesloten${dicht.get(dag) ? ' – ' + esc(dicht.get(dag)) : ''}</div>` : ''}
       ${evs.filter(e => A.eventZichtbaar(e)).map(e => `<div class="ev">🎉 ${esc(e.naam)} · ${esc(e.start)}–${esc(e.eind)}</div>`).join('')}
-      ${rijen.map(({ x, n }) => { const m = A.mw(x.medewerker_id); return `<div class="regel ${x.medewerker_id === ik.id ? 'mijn' : ''}"><span class="t">${tijd(x)}</span>${m ? `<span class="stip" style="background:${esc(m.kleur)}"></span>` : ''}<span style="flex:1">${m ? esc(m.naam) : `<b style="color:var(--fout)">Open${n > 1 ? ' ' + n + '×' : ''}</b>`}</span><span class="zacht" style="font-size:.8rem">${esc(x.functie)}</span><span class="label ${x.locatie === 'zalen' ? 'zaal' : 'caf'}" style="font-size:.65rem">${x.locatie === 'zalen' ? 'Zaal' : 'Caf'}</span>${magPakken(x) ? `<button class="knop klein primair regel-pak" type="button" data-pak="${x.id}">Oppakken</button>` : waaromNiet(x)}</div>`; }).join('')}
+      ${rijen.map(({ x, n }) => { const m = A.mw(x.medewerker_id); return `<div class="regel ${x.medewerker_id === ik.id ? 'mijn' : ''}"><span class="t">${tijd(x)}</span>${m ? `<span class="stip" style="background:${esc(m.kleur)}"></span>` : ''}<span style="flex:1">${m ? esc(m.naam) : `<b style="color:var(--fout)">Open${n > 1 ? ' ' + n + '×' : ''}</b>`}</span><span class="zacht" style="font-size:.8rem">${esc(x.functie)}</span><span class="label ${x.locatie === 'zalen' ? 'zaal' : 'caf'}" style="font-size:.65rem">${x.locatie === 'zalen' ? 'Zaal' : 'Caf'}</span>${magPakken(x) ? `${opVrijeDag(x) ? '<span class="regel-niet">je vrije dag</span>' : ''}<button class="knop klein primair regel-pak" type="button" data-pak="${x.id}" ${opVrijeDag(x) ? 'data-vrijedag="1"' : ''}>Oppakken</button>` : waaromNiet(x)}</div>`; }).join('')}
       ${pub && !ds.length && !dicht.has(dag) ? '<div class="regel zacht">Geen diensten</div>' : ''}</div>`;
   }
 

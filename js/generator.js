@@ -286,7 +286,7 @@
     if (!(m.functies || []).includes(slot.functie)) return { ok: false, reden: 'heeft functie ' + slot.functie + ' niet' };
     if (!(m.locaties || []).includes(slot.locatie)) return { ok: false, reden: 'werkt niet in ' + slot.locatie };
     const wd = G.weekday(slot.datum);
-    if ((m.vrije_dagen || []).map(Number).includes(wd)) return { ok: false, reden: 'vaste vrije dag' };
+    if (!opties.negeerVrijeDag && (m.vrije_dagen || []).map(Number).includes(wd)) return { ok: false, reden: 'vaste vrije dag' };
     const vl = ctx.verlof.find(v => v.medewerker_id === m.id && v.van <= slot.datum && v.tot >= slot.datum && v.status === 'goedgekeurd');
     if (vl) return { ok: false, reden: 'vrij (goedgekeurd)' };
     if (m.langdurig_ziek) return { ok: false, reden: 'langdurig ziek' };
@@ -297,7 +297,7 @@
     if (ctx.ziek.some(z => z.medewerker_id === m.id && z.van <= slot.datum && slot.datum <= (z.tot || G.lastDay(G.monthOf(z.van > G.today() ? z.van : G.today())))))
       return { ok: false, reden: 'ziek gemeld' };
     const ob = ctx.onbeschikbaar.find(b => b.medewerker_id === m.id && b.datum === slot.datum && onbeschikbaarDeel(b.deel, slot));
-    if (ob) return { ok: false, reden: 'heeft aangegeven niet te kunnen' };
+    if (ob && !opties.negeerVrijeDag) return { ok: false, reden: 'heeft aangegeven niet te kunnen' };
     // Cafetaria in twee rondes: eerst alleen vaste krachten, daarna oproepkrachten die 'Ik kan' zeiden
     // (wie geen uren maar wel vaste werkdagen heeft, staat in ronde 1 alleen op die vaste dagen)
     //   fase 'vast'  : alleen vaste krachten (contracturen of vaste werkdagen), niet boven hun uren
