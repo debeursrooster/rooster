@@ -162,9 +162,52 @@
       max_achter_elkaar: +p.max_achter_elkaar || 5,
       min_rust: (p.min_rust != null && p.min_rust !== '') ? +p.min_rust : 11,
       jongeren: p.jongeren !== false,                  // wettelijke werktijden onder 18
+      vrij_jaar40: (p.vrij_jaar40 != null && p.vrij_jaar40 !== '') ? +p.vrij_jaar40 : 20,   // vakantiedagen per jaar bij 40 uur (0 = geen grens)
+      vrij_maand: +p.vrij_maand || 0,                  // max. aantal keer vrij vragen per maand (0 = geen grens)
+      ziek_min: +p.ziek_min || 0,                      // ziek melden via de app kan tot … minuten voor de dienst
       min_leeftijd: p.min_leeftijd || {},             // per functie, bv. { Bar: 18 }
       w
     };
+  };
+
+  // ---------- vrije dagen (vakantie) ----------
+  // Werkdagen per week: vaste werkdagen, anders afgeleid van de contracturen (8 uur = 1 dag); oproepkracht = 0
+  G.werkdagenPerWeek = m => (m.vaste_dagen || []).length || (+m.contracturen > 0 ? Math.min(7, Math.max(1, Math.round(+m.contracturen / 8))) : 0);
+  // Hoeveel vrije dagen 'kost' een periode? Naar rato: alleen de dagen dat iemand normaal werkt.
+  G.verlofDagen = (m, van, tot) => {
+    if (!van || !tot || tot < van) return 0;
+    const n = Math.round((G.parse(tot) - G.parse(van)) / 864e5) + 1;
+    const vast = (m.vaste_dagen || []).map(Number);
+    if (vast.length) { let c = 0; for (let i = 0; i < n; i++) if (vast.includes(G.weekday(G.addDays(van, i)))) c++; return c; }
+    const wpw = G.werkdagenPerWeek(m);
+    return wpw ? Math.ceil(n * wpw / 7) : n;
+  };
+  // Recht per jaar: 4 weken (bij 20 dagen op 40 uur) × werkdagen per week; oproepkracht: geen grens (null)
+  G.verlofRecht = (m, P) => { const wpw = G.werkdagenPerWeek(m); return P.vrij_jaar40 > 0 && wpw ? Math.round(P.vrij_jaar40 / 5 * wpw) : null; };
+  // Max. aantal vrij-aanvragen (periodes) per maand
+  G.verlofMaandMax = (m, P) => P.vrij_maand > 0 ? P.vrij_maand : 0;   // max. aantal keer vrij vragen per maand
+  // Opgenomen + aangevraagde dagen binnen een periode (jaar of maand), aanvraag 'zonder' niet meegeteld
+  G.verlofGebruikt = (data, m, van, tot, zonder) => (data.verlof || [])
+    .filter(v => v.medewerker_id === m.id && v.id !== zonder && ['aangevraagd', 'goedgekeurd'].includes(v.status) && v.tot >= van && v.van <= tot)
+    .reduce((t, v) => t + G.verlofDagen(m, v.van > van ? v.van : van, v.tot < tot ? v.tot : tot), 0);
+  // Past een (nieuwe) aanvraag binnen de grenzen? → { ok, jaar:{gebruikt,recht}, maand:[...] , tekst }
+  G.verlofCheck = (data, m, van, tot, zonder) => {
+    const P = G.plannerInst(data), uit = { ok: true, regels: [] };
+    for (let j = +van.slice(0, 4); j <= +tot.slice(0, 4); j++) {
+      const jv = j + '-01-01', jt = j + '-12-31', recht = G.verlofRecht(m, P);
+      if (recht == null) continue;
+      const al = G.verlofGebruikt(data, m, jv, jt, zonder), nieuw = G.verlofDagen(m, van > jv ? van : jv, tot < jt ? tot : jt);
+      uit.jaar = { jaar: j, gebruikt: al, nieuw, recht };
+      if (al + nieuw > recht) { uit.ok = false; uit.regels.push(`${j}: ${al + nieuw} van ${recht} vrije dagen (${Math.max(0, recht - al)} over)`); }
+    }
+    // Max. aantal keer vrij vragen per maand (periodes, bijv. 1 dag en 1 weekend), ongeacht hoe lang
+    const maxMaand = G.verlofMaandMax(m, P);
+    if (maxMaand > 0) for (let mnd = van.slice(0, 7); mnd <= tot.slice(0, 7); mnd = G.nextMonth(mnd)) {
+      const mv = mnd + '-01', mt = G.lastDay(mnd);
+      const al = (data.verlof || []).filter(v => v.medewerker_id === m.id && v.id !== zonder && ['aangevraagd', 'goedgekeurd'].includes(v.status) && v.tot >= mv && v.van <= mt).length;
+      if (al + 1 > maxMaand) { uit.ok = false; uit.regels.push(`${mnd}: je hebt die maand al ${al}× vrij gevraagd (max. ${maxMaand} keer per maand)`); }
+    }
+    return uit;
   };
 
   // ---------- leeftijd en ervaring ----------

@@ -597,3 +597,10 @@ details.paneel[open] > summary::before { content: '▾'; }
 }
 /* Past er toch iets niet op het scherm, dan kun je in het rooster opzij schuiven */
 .dagrij { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+.vrij-tegoed { background: var(--ok-licht); border-radius: 10px; padding: .55em .8em; margin: 0 0 .8em; font-size: .92rem; }
+.check.te-laat { opacity: .6; flex-wrap: wrap; }
+.te-laat-tekst { display: block; width: 100%; color: var(--fout); font-weight: 600; margin-left: 1.6em; }
+.paneel.ziek-snel { border: 2px solid var(--fout-licht); }
+.paneel.ziek-snel .item { flex-wrap: wrap; }
+@media (max-width: 640px) { .paneel.ziek-snel .rechts { width: 100%; } .paneel.ziek-snel .rechts .knop { flex: 1; justify-content: center; } }

@@ -162,6 +162,7 @@
 
   function teken() {
     $('#onderbalk').querySelectorAll('button').forEach(b => b.classList.toggle('actief', b.dataset.t === tab));
+    tabLabelVrij();
     // kop
     const nu = G.today(), mijn = mijnDiensten(), komend = mijn.filter(d => d.datum >= nu);
     const v = komend[0];
@@ -324,12 +325,14 @@
   const beheerNaam = () => A.data.instellingen.beheer_naam || 'de baas';
   const dienstStart = d => new Date(d.datum + 'T' + d.start + ':00');
 
+  // Ziek melden via de app kan tot … minuten voor de dienst (Instellingen); daarna moet je bellen
+  const teLaat = d => { const min = G.plannerInst(A.data).ziek_min; return min > 0 && dienstStart(d) - Date.now() < min * 60000; };
   async function ziekMelden() {
     const nu = G.today();
     const komend = mijnDiensten().filter(d => d.datum >= nu && d.datum <= G.addDays(nu, 7) && dienstStart(d) > new Date(Date.now() - 4 * 3600e3));
     const res = await A.modal('Ziek melden', `
       <p>Vervelend dat je ziek bent! Geef hier aan welke diensten je niet kunt doen. Daarna bel je ${esc(beheerNaam())} even.</p>
-      ${komend.length ? `<div class="veld"><label>Welke diensten vervallen?</label>${komend.map((d, i) => `<label class="check" style="margin:.4em 0"><input type="checkbox" class="zDienst" value="${d.id}" ${i === 0 ? 'checked' : ''}> ${esc(A.datumKort(d.datum))} · ${tijd(d)} · ${esc(d.functie)}</label>`).join('')}</div>`
+      ${komend.length ? `<div class="veld"><label>Welke diensten vervallen?</label>${komend.map((d, i) => { const laat = teLaat(d); return `<label class="check${laat ? ' te-laat' : ''}" style="margin:.4em 0"><input type="checkbox" class="zDienst" value="${d.id}" ${laat ? 'disabled' : i === komend.findIndex(x => !teLaat(x)) ? 'checked' : ''}> ${esc(A.datumKort(d.datum))} · ${tijd(d)} · ${esc(d.functie)}${laat ? `<small class="te-laat-tekst">te laat om via de app af te melden – bel ${esc(beheerNaam())} direct</small>` : ''}</label>`; }).join('')}</div>`
         : '<p class="zacht">Je hebt de komende week geen diensten.</p>'}
       <div class="veld"><label>Ziek vanaf</label><input type="date" id="zVan" value="${nu}" max="${G.addDays(nu, 7)}"></div>
       <div class="veld"><label>Opmerking <small>(optioneel)</small></label><input id="zOpm" placeholder="bv. denk dat ik morgen weer kan"></div>
@@ -353,7 +356,14 @@
       <p>Je ziekmelding is genoteerd. Bel ${esc(beheerNaam())} nu nog even om het door te geven, zodat er op tijd vervanging geregeld kan worden.</p>
       ${tel ? `<a class="knop primair" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}" style="width:100%;justify-content:center;font-size:1.15rem;padding:.8em">📞 Bel ${esc(beheerNaam())}</a>
         <p style="text-align:center;font-size:1.3rem;font-weight:800;margin:.6em 0 0;letter-spacing:.03em">${esc(tel)}</p>` : '<p style="color:var(--fout)">Er is nog geen telefoonnummer ingesteld. Bel je leidinggevende.</p>'}`,
-      [{ label: 'Ik heb gebeld', soort: 'ok', waarde: true }]);
+      [{ label: 'Ik heb gebeld', soort: 'ok', waarde: true }], bg => {
+        // de knop 'Ik heb gebeld' komt pas als je echt op 'Bel' hebt getikt
+        const ok = [...bg.querySelectorAll('.modal-voet button')].find(x => /gebeld/.test(x.textContent)), bel = bg.querySelector('a[href^="tel:"]');
+        if (!ok || !bel) return;
+        ok.style.display = 'none';
+        bel.insertAdjacentHTML('afterend', '<p class="zacht" id="belEerst" style="text-align:center;margin:.4em 0 0;font-size:.85rem">Tik op de knop hierboven om te bellen.</p>');
+        bel.addEventListener('click', () => setTimeout(() => { ok.style.display = ''; const t = bg.querySelector('#belEerst'); if (t) t.remove(); }, 1500));
+      });
   }
 
   async function beterMelden() {
@@ -656,19 +666,29 @@
   }
 
   // ---------------- tab: vrij vragen ----------------
+  // Label van het tabblad: oproepkrachten zien 'Ziek' (geen vrij vragen)
+  function tabLabelVrij() { const k = document.querySelector('#onderbalk button[data-t=vrij]'); if (k && ik) { k.lastChild.textContent = G.isCafOproep(ik) ? 'Ziek' : 'Vrij / ziek'; const ic = k.querySelector('.ic'); if (ic) ic.textContent = G.isCafOproep(ik) ? '🤒' : '🌴'; } }
   function tVrij() {
     const nu = G.today();
     const mijnVerlof = A.data.verlof.filter(v => v.medewerker_id === ik.id && v.tot >= G.addDays(nu, -30)).sort((a, b) => b.van.localeCompare(a.van));
     const ziek = mijnZiek();
+    // Oproepkrachten (0 uur en geen vaste werkdagen) vragen geen vrij: zij geven per feest/dienst zelf aan of ze kunnen
+    const oproep = G.isCafOproep(ik);
     $('#inhoud').innerHTML = `
+      ${oproep ? `<div class="paneel"><div class="paneel-kop"><h3>🌴 Vrij</h3></div>
+        <p class="zacht" style="margin:0">Als oproepkracht hoef je geen vrij te vragen. Kun je niet werken? Zet dan bij <b>Beschikbaar</b> de schuif op <b>Kan niet</b>, of pak een dienst gewoon niet op. Ben je al ingepland en kun je toch niet? Bied je dienst aan bij <b>Ruilen</b> of bel ${esc(beheerNaam())}.</p></div>` : `
       <div class="paneel"><div class="paneel-kop"><h3>🌴 Vrij vragen</h3></div>
+        ${(() => { const P = G.plannerInst(A.data), recht = G.verlofRecht(ik, P), j = nu.slice(0, 4);
+          if (recht == null && !P.vrij_maand) return '';
+          const gebruikt = recht == null ? 0 : G.verlofGebruikt(A.data, ik, j + '-01-01', j + '-12-31');
+          return `<p class="vrij-tegoed">${recht != null ? `Vrije dagen ${j}: <b>${gebruikt} van ${recht}</b> gebruikt of aangevraagd · nog <b>${Math.max(0, recht - gebruikt)}</b> over` : ''}${P.vrij_maand ? `${recht != null ? '<br>' : ''}<small class="zacht">Je kunt maximaal ${P.vrij_maand}× per maand vrij vragen (bijv. een dag en een weekend). Vrije dagen tellen naar rato: alleen de dagen dat je normaal werkt.</small>` : recht != null ? '<br><small class="zacht">Dagen tellen naar rato: alleen de dagen dat je normaal werkt.</small>' : ''}</p>`; })()}
         <div class="rij"><div class="veld"><label>Van</label><input type="date" id="vVan" min="${nu}"></div><div class="veld"><label>Tot en met</label><input type="date" id="vTot" min="${nu}"></div></div>
         <div class="veld"><label>Reden <small>(optioneel)</small></label><input id="vReden" placeholder="bv. vakantie, bruiloft vriendin"></div>
         <button class="knop primair" id="vAanvragen">Aanvragen</button>
         ${mijnVerlof.length ? `<h4 style="margin:1.2em 0 .2em">Mijn aanvragen</h4>${mijnVerlof.map(v => `<div class="item"><div><div class="wie">${esc(A.datumKort(v.van))}${v.tot !== v.van ? ' t/m ' + esc(A.datumKort(v.tot)) : ''}</div>
           <div class="meta">${esc(v.reden || '')}${v.reactie ? ' · 💬 ' + esc(v.reactie) : ''}</div></div>
           <div class="rechts"><span class="label ${v.status === 'goedgekeurd' ? 'ok' : v.status === 'afgewezen' ? 'fout' : 'let'}">${v.status === 'aangevraagd' ? 'in behandeling' : v.status}</span>${v.status === 'aangevraagd' ? `<button class="icoon" data-vweg="${v.id}" title="Intrekken">✕</button>` : ''}</div></div>`).join('')}` : ''}
-      </div>
+      </div>`}
       ${ziek ? `<div class="paneel" style="border:2px solid var(--fout-licht)"><div class="paneel-kop"><h3>🤒 Je bent ziek gemeld</h3><button class="knop klein ok" id="beterKnop">Ik ben weer beter</button></div>
         <p class="zacht" style="margin:0">Sinds ${esc(A.datumLang(ziek.van))}${ziek.status === 'gemeld' ? ` · nog niet bevestigd door ${esc(beheerNaam())}` : ''}. Beterschap!</p></div>`
         : `<div class="paneel"><div class="paneel-kop"><h3>🤒 Ziek melden</h3></div>
@@ -676,11 +696,14 @@
         <button class="knop" id="ziekKnop" style="width:100%;justify-content:center;border-color:var(--fout);color:var(--fout);background:#fff">🤒 Ik ben ziek</button></div>`}`;
     if ($('#ziekKnop')) $('#ziekKnop').onclick = ziekMelden;
     if ($('#beterKnop')) $('#beterKnop').onclick = beterMelden;
+    if (oproep) return;
     $('#vVan').onchange = () => { if (!$('#vTot').value || $('#vTot').value < $('#vVan').value) $('#vTot').value = $('#vVan').value; };
     $('#vAanvragen').onclick = e => A.bezig(e.target, async () => {
       const van = $('#vVan').value, tot = $('#vTot').value || van;
       if (!van) return A.toast('Kies een datum', 'fout');
       if (tot < van) return A.toast('De einddatum ligt voor de begindatum', 'fout');
+      const chk = G.verlofCheck(A.data, ik, van, tot);
+      if (!chk.ok) return A.modal('Te veel vrije dagen', `<p>Deze aanvraag past niet binnen je vrije dagen:</p><ul>${chk.regels.map(r => `<li>${esc(r)}</li>`).join('')}</ul><p>Kies minder dagen, of overleg even met ${esc(beheerNaam())}.</p>`);
       await Store.insert('verlof', { medewerker_id: ik.id, van, tot, reden: $('#vReden').value, status: 'aangevraagd', reactie: '', aangevraagd_op: new Date().toISOString() });
       await A.melding(null, `${ik.naam} vraagt vrij: ${A.datumKort(van)}${tot !== van ? ' t/m ' + A.datumKort(tot) : ''}${$('#vReden').value ? ' (' + $('#vReden').value + ')' : ''}.`, { titel: 'Vrij-aanvraag ' + ik.naam, link: '#aanvragen/verlof' });
       await ververs(); A.toast('Aanvraag verstuurd', 'ok');

@@ -239,10 +239,17 @@
             <div style="min-width:0"><div class="wie">${m ? `<span class="stip" style="background:${esc(m.kleur)}"></span> ` : ''}${esc(A.mwNaam(x.medewerker_id))} <span class="zacht" style="font-weight:400">pakte</span> ${esc(x.functie)} · ${tijd(x)}</div>
               <div class="meta">${e ? '🎉 ' + esc(e.naam) : A.LOC[x.locatie]} · opgepakt ${esc(new Date(x.opgepakt_op).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</div></div></div>`; }).join('')}
         ${opgepakt.length > 8 ? `<p class="zacht" style="margin:.4em 0 0">en nog ${opgepakt.length - 8}…</p>` : ''}</div>` : '';
+    const ziekNu = d.ziekmeldingen.filter(z => z.status === 'gemeld').sort((a, b) => (a.gemeld_op || '').localeCompare(b.gemeld_op || ''));
+    const ziekHtml = ziekNu.length ? `<div class="paneel ziek-snel"><div class="paneel-kop"><h3>🤒 Ziekmelding${ziekNu.length > 1 ? 'en' : ''} <span class="label fout">${ziekNu.length}</span></h3></div>
+        ${ziekNu.map(z => { const ds = (z.dienst_ids || []).map(id => d.diensten.find(x => x.id === id)).filter(Boolean);
+          return `<div class="item"><div style="min-width:0;flex:1"><div class="wie">${esc(A.mwNaam(z.medewerker_id))} <span class="zacht" style="font-weight:400">· ziek vanaf ${esc(A.datumKort(z.van))}</span></div>
+            <div class="meta">Gemeld ${A.tijdGeleden(z.gemeld_op)}${z.minuten_voor_dienst != null ? ' · ' + meldtijdTekst(z.minuten_voor_dienst) + ' voor de dienst' : ''}${ds.length ? ' · vervalt: ' + ds.map(x => esc(A.datumKort(x.datum)) + ' ' + esc(x.start)).join(', ') : ''}${z.opmerking ? ' · “' + esc(z.opmerking) + '”' : ''}</div></div>
+            <div class="rechts"><button class="knop" data-ozaf="${z.id}" type="button">✕ Afwijzen</button><button class="knop ok" data-ozok="${z.id}" type="button">✓ Bevestigen</button></div></div>`; }).join('')}</div>` : '';
     hoofd.innerHTML = `
       <div id="oPush"></div>
       <div class="kop"><div><h1>Goedendag${d.instellingen.beheer_naam ? ' ' + esc(d.instellingen.beheer_naam) : ''} 👋</h1><span class="zacht">${esc(A.datumLang(nu))}</span></div>
         <div class="acties"><button class="knop" id="oZiek" type="button">🤒 Iemand belde: ziek</button><button class="knop" id="oBericht" type="button">🔔 Bericht aan personeel</button><a class="knop" href="#zalen">+ Feest</a></div></div>
+      ${ziekHtml}
       ${opgepaktHtml}
       <div class="paneel taken"><div class="paneel-kop"><h3>✅ Te doen</h3></div>
         ${taken.length ? taken.map(([ga, ic, wat, sub, kl, maand, loc, ev]) => `<a class="taak ${kl}" href="${ga.startsWith('#') ? ga : '#' + ga}" ${maand ? `data-maand="${maand}"` : ''} ${loc ? `data-loc="${loc}"` : ''} ${ev ? `data-taakev="${ev}"` : ''}><span class="taak-ic">${ic}</span><span class="taak-tekst"><b>${esc(wat)}</b><small>${esc(sub)}</small></span><span class="taak-pijl">›</span></a>`).join('')
@@ -293,6 +300,8 @@
         }
       };
     }).catch(() => { });
+    hoofd.querySelectorAll('[data-ozok]').forEach(k => k.onclick = () => ziekBevestigen(k.dataset.ozok));
+    hoofd.querySelectorAll('[data-ozaf]').forEach(k => k.onclick = () => ziekAfwijzen(k.dataset.ozaf));
     const og = hoofd.querySelector('#oGezien'); if (og) og.onclick = () => { try { localStorage.setItem('rooster_opgepakt_gezien', new Date().toISOString()); } catch (x) { } pOverzicht(); };
     hoofd.querySelectorAll('[data-maand]').forEach(a => a.addEventListener('click', () => { staat.maand = a.dataset.maand; if (a.dataset.loc) staat.loc = a.dataset.loc; }));
     hoofd.querySelectorAll('[data-taakev]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); eventModal(A.event(a.dataset.taakev)); }));
@@ -1152,8 +1161,10 @@
       return `<div class="item">${avatar(m)}<div><div class="wie">${esc(m ? m.naam : '?')} <span class="zacht" style="font-weight:500">· ${dagen} dag${dagen > 1 ? 'en' : ''}</span></div>
         <div class="meta">${esc(A.datumKort(v.van))}${v.tot !== v.van ? ' t/m ' + esc(A.datumKort(v.tot)) : ''}${v.reden ? ' · “' + esc(v.reden) + '”' : ''}</div>
         ${v.status === 'aangevraagd' && conflict ? `<div class="meta" style="color:var(--let)">⚠️ staat ${conflict}× ingepland in deze periode</div>` : ''}
+        ${v.status === 'aangevraagd' && m ? (() => { const chk = G.verlofCheck(d, m, v.van, v.tot, v.id), tel = G.verlofDagen(m, v.van, v.tot);
+          return `<div class="meta" style="${chk.ok ? '' : 'color:var(--fout);font-weight:600'}">${chk.ok ? '🌴 ' : '⚠️ boven het maximum: '}telt ${tel} vrije dag${tel === 1 ? '' : 'en'}${chk.jaar ? ` · na goedkeuren ${chk.jaar.gebruikt + chk.jaar.nieuw} van ${chk.jaar.recht} in ${chk.jaar.jaar}` : ''}${chk.ok ? '' : ' (' + esc(chk.regels.join('; ')) + ')'}</div>`; })() : ''}
         ${v.reactie && v.status !== 'aangevraagd' ? `<div class="meta">Reactie: ${esc(v.reactie)}</div>` : ''}<div class="meta">${A.tijdGeleden(v.aangevraagd_op)}</div></div>
-        <div class="rechts">${v.status === 'aangevraagd' ? `<button class="knop klein gevaar" data-af="${v.id}">Afwijzen</button><button class="knop klein ok" data-goed="${v.id}">Goedkeuren</button>` : `<span class="label ${v.status === 'goedgekeurd' ? 'ok' : 'fout'}">${v.status}</span>`}</div></div>`; };
+        <div class="rechts">${v.status === 'aangevraagd' ? `<button class="knop klein gevaar" data-af="${v.id}">Afwijzen</button><button class="knop klein ok" data-goed="${v.id}">Goedkeuren</button>` : `<span class="label ${v.status === 'goedgekeurd' ? 'ok' : 'fout'}">${v.status}</span>${v.status === 'afgewezen' ? `<button class="icoon" data-vweg="${v.id}" title="Verwijderen" aria-label="Verwijderen">🗑</button>` : ''}`}</div></div>`; };
     const ruilItem = r => { const x = d.diensten.find(y => y.id === r.dienst_id); const van = A.mw(r.van_id), naar = A.mw(r.naar_id);
       if (!x) return '';
       return `<div class="item"><div class="datumblok ${x.locatie}"><b>${G.parse(x.datum).getUTCDate()}</b><small>${A.MAANDEN[G.parse(x.datum).getUTCMonth()].slice(0, 3)}</small></div>
@@ -1195,11 +1206,18 @@
         ${nb.length ? `<table class="lijst"><thead><tr><th>Datum</th><th>Wie</th><th>Wanneer</th><th>Opmerking</th></tr></thead><tbody>${nb.map(b => `<tr><td>${esc(A.datumKort(b.datum))}</td><td>${esc(A.mwNaam(b.medewerker_id))}</td><td>${esc(b.deel)}</td><td>${esc(b.opmerking || '')}</td></tr>`).join('')}</tbody></table>` : '<div class="leeg">Niemand heeft iets doorgegeven</div>'}</div>`;
     } else {
       inh.innerHTML = `<div class="paneel"><div class="paneel-kop"><h3>Nieuwe aanvragen</h3><button class="knop klein" id="verlofInvoeren">+ Vrij invoeren</button></div>${vOpen.length ? vOpen.map(verlofItem).join('') : '<div class="leeg"><span class="groot">🎉</span>Geen openstaande aanvragen</div>'}</div>
-        <div class="paneel"><div class="paneel-kop"><h3>Afgehandeld</h3></div>${vRest.length ? vRest.map(verlofItem).join('') : '<div class="leeg">Nog niets</div>'}</div>`;
+        <div class="paneel"><div class="paneel-kop"><h3>Afgehandeld</h3>${vRest.some(v => v.status === 'afgewezen') ? '<button class="knop klein" id="afgewezenWeg" type="button">🗑 Afgewezen opruimen</button>' : ''}</div>${vRest.length ? vRest.map(verlofItem).join('') : '<div class="leeg">Nog niets</div>'}</div>`;
       $('#verlofInvoeren').onclick = verlofInvoeren;
     }
     inh.querySelectorAll('[data-goed]').forEach(b => b.onclick = () => verlofBeslissen(b.dataset.goed, true));
     inh.querySelectorAll('[data-af]').forEach(b => b.onclick = () => verlofBeslissen(b.dataset.af, false));
+    // afgewezen aanvragen weghalen (de medewerker ziet ze dan ook niet meer)
+    inh.querySelectorAll('[data-vweg]').forEach(b => b.onclick = async () => { if (!await A.bevestig('Verwijderen', 'Deze afgewezen aanvraag verwijderen?', 'Verwijderen')) return; await Store.remove('verlof', b.dataset.vweg); await herlaad(); opnieuw(); });
+    const aw = inh.querySelector('#afgewezenWeg'); if (aw) aw.onclick = () => A.bezig(aw, async () => {
+      const weg = d.verlof.filter(v => v.status === 'afgewezen');
+      if (!await A.bevestig('Afgewezen opruimen', `${weg.length} afgewezen aanvra${weg.length === 1 ? 'ag' : 'gen'} verwijderen?`, 'Verwijderen')) return;
+      for (const v of weg) await Store.remove('verlof', v.id);
+      await herlaad(); opnieuw(); A.toast('Afgewezen aanvragen verwijderd', 'ok'); });
     inh.querySelectorAll('[data-frgoed]').forEach(b => b.onclick = () => A.bezig(b, () => feestRuilBeslissen(b.dataset.frgoed, true)));
     inh.querySelectorAll('[data-fraf]').forEach(b => b.onclick = () => A.bezig(b, () => feestRuilBeslissen(b.dataset.fraf, false)));
     inh.querySelectorAll('[data-rgoed]').forEach(b => b.onclick = () => A.bezig(b, () => ruilBeslissen(b.dataset.rgoed, true)));
@@ -2758,9 +2776,21 @@
     const nivSel = $('#iNiveau'); if (nivSel) gewichten.niveau = +nivSel.value;
     const min_leeftijd = {}; hoofd.querySelectorAll('[data-minlft]').forEach(x => { if (+x.value) min_leeftijd[x.dataset.minlft] = +x.value; });
     return { max_achter_elkaar: +$('#iReeks').value || 5, min_rust: $('#iRust').value === '' ? 11 : +$('#iRust').value, gewichten,
-      jongeren: $('#iJongeren') ? $('#iJongeren').checked : true, min_leeftijd };
+      jongeren: $('#iJongeren') ? $('#iJongeren').checked : true, min_leeftijd,
+      vrij_jaar40: $('#iVrijJaar') ? ($('#iVrijJaar').value === '' ? 20 : +$('#iVrijJaar').value) : 20,
+      vrij_maand: $('#iVrijMaand') ? +$('#iVrijMaand').value || 0 : 0,
+      ziek_min: $('#iZiekMin') ? +$('#iZiekMin').value || 0 : 0 };
   }
   // Leeftijd en ervaring: zichtbaar (niet onder Geavanceerd), want dit wil je bewust instellen
+  function vrijZiekPaneel(s) {
+    const P = G.plannerInst({ instellingen: s });
+    return `<div class="paneel"><h3>🌴 Vrij en 🤒 ziek</h3>
+      <div class="rij"><div class="veld"><label>Vakantiedagen per jaar bij 40 uur <small>(wettelijk minimaal 20; 0 = geen grens)</small></label><input type="number" min="0" max="60" id="iVrijJaar" value="${esc(P.vrij_jaar40)}"></div>
+        <div class="veld"><label>Max. aantal keer vrij vragen per maand <small>(bijv. 2 = 1 dag en 1 weekend; leeg = geen grens)</small></label><input type="number" min="0" max="31" id="iVrijMaand" value="${esc(P.vrij_maand || '')}" placeholder="–"></div></div>
+      <p class="zacht" style="font-size:.85rem;margin-top:-.2em">Vakantiedagen gaan naar rato: wie 2 dagen per week werkt, heeft 2/5 van de dagen en een week vrij kost maar 2 dagen. Het maximum per maand telt het aantal aanvragen (periodes), hoe lang ook: een losse dag, een weekend of een week telt elk als 1. Oproepkrachten (0 uur) hebben geen jaargrens. Het personeel ziet in de app hoeveel ze nog over hebben en kan niet meer aanvragen dan de grens.</p>
+      <div class="rij"><div class="veld"><label>Ziek melden via de app tot … minuten voor de dienst <small>(0 = altijd)</small></label><input type="number" min="0" max="1440" step="15" id="iZiekMin" value="${esc(P.ziek_min || 0)}"></div><div class="veld"></div></div>
+      <p class="zacht" style="font-size:.85rem;margin-top:-.2em">Bijv. 60: een dienst die over minder dan een uur begint, kan niet meer via de app worden afgemeld; dan moet de medewerker direct bellen.</p></div>`;
+  }
   function leeftijdPaneel(s) {
     const P = G.plannerInst({ instellingen: s });
     return `<div class="paneel"><h3>👥 Ploeg samenstellen: leeftijd, ervaring en niveau</h3>
@@ -2796,6 +2826,7 @@
         <label class="check" style="margin-bottom:.6em"><input type="checkbox" id="iRuil" ${s.ruil_goedkeuring ? 'checked' : ''}> Ruilen van diensten eerst laten goedkeuren door beheer</label>
         <label class="check"><input type="checkbox" id="iFeestRuil" ${s.feest_ruil_goedkeuring ? 'checked' : ''}> Overnemen van een bevestigde feestplek (nog vóór het inplannen) eerst laten goedkeuren door beheer</label>
         <p class="zacht" style="margin-top:.8em;font-size:.88rem">Volgende automatische rooster: <b>${esc(A.maandNaam(G.nextMonth(G.monthOf(G.today()))))}</b> op <b>${esc(A.datumLang(G.generatieDatum(G.nextMonth(G.monthOf(G.today())), s.dagen_voor_einde)))}</b>. ${Store.modus === 'demo' ? 'In demo-modus gebeurt dit als je beheer opent.' : 'Dit gebeurt elke ochtend via GitHub Actions, en ook als je beheer opent.'}</p></div>
+      ${vrijZiekPaneel(s)}
       ${leeftijdPaneel(s)}
       <details class="paneel geavanceerd"><summary><b>⚙️ Geavanceerd</b> <small class="zacht">rekenregels van de planner – meestal hoef je hier niets te veranderen</small></summary>
         <div class="paneel" style="box-shadow:none;border:1px solid var(--lijn)"><h3>Cafetaria in stappen</h3>
