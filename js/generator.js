@@ -162,6 +162,8 @@
       max_achter_elkaar: +p.max_achter_elkaar || 5,
       min_rust: (p.min_rust != null && p.min_rust !== '') ? +p.min_rust : 11,
       jongeren: p.jongeren !== false,                  // wettelijke werktijden onder 18
+      jong16: /^\d\d:\d\d$/.test(p.jong16 || '') ? p.jong16 : '19:00',   // onder 16 niet later dan
+      jong18: /^\d\d:\d\d$/.test(p.jong18 || '') ? p.jong18 : '23:00',   // onder 18 niet later dan
       vrij_jaar40: (p.vrij_jaar40 != null && p.vrij_jaar40 !== '') ? +p.vrij_jaar40 : 20,   // vakantiedagen per jaar bij 40 uur (0 = geen grens)
       vrij_maand: +p.vrij_maand || 0,                  // max. aantal keer vrij vragen per maand (0 = geen grens)
       ziek_min: +p.ziek_min || 0,                      // ziek melden via de app kan tot … minuten voor de dienst
@@ -205,7 +207,7 @@
     if (maxMaand > 0) for (let mnd = van.slice(0, 7); mnd <= tot.slice(0, 7); mnd = G.nextMonth(mnd)) {
       const mv = mnd + '-01', mt = G.lastDay(mnd);
       const al = (data.verlof || []).filter(v => v.medewerker_id === m.id && v.id !== zonder && ['aangevraagd', 'goedgekeurd'].includes(v.status) && v.tot >= mv && v.van <= mt).length;
-      if (al + 1 > maxMaand) { uit.ok = false; uit.regels.push(`${mnd}: je hebt die maand al ${al}× vrij gevraagd (max. ${maxMaand} keer per maand)`); }
+      if (al + 1 > maxMaand) { uit.ok = false; uit.regels.push(`${['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'][+mnd.slice(5, 7) - 1]} ${mnd.slice(0, 4)}: je hebt die maand al ${al}× vrij gevraagd (max. ${maxMaand} keer per maand)`); }
     }
     return uit;
   };
@@ -251,8 +253,8 @@
     if (min && lft < min) return 'te jong voor ' + slot.functie + ' (' + min + '+)';
     if (P.jongeren && lft < 18) {
       let e = G.min(slot.eind); const st = G.min(slot.start); if (e <= st) e += 1440;
-      const grens = lft < 16 ? 19 * 60 : 23 * 60;
-      if (e > grens) return (lft < 16 ? 'onder 16: niet na 19:00' : 'onder 18: niet na 23:00');
+      const t = lft < 16 ? P.jong16 : P.jong18, grens = G.min(t);
+      if (e > grens) return (lft < 16 ? 'onder 16: niet na ' : 'onder 18: niet na ') + t;
     }
     return null;
   }

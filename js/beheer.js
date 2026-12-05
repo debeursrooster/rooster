@@ -1485,12 +1485,16 @@
     const res = await A.modal('Vrij invoeren', `
       <div class="veld"><label>Medewerker</label><select id="vMw">${actieveMw().map(m => `<option value="${m.id}">${esc(m.naam)}</option>`).join('')}</select></div>
       <div class="rij"><div class="veld"><label>Van</label><input type="date" id="vVan" value="${G.today()}"></div><div class="veld"><label>Tot en met</label><input type="date" id="vTot" value="${G.today()}"></div></div>
-      <div class="veld"><label>Reden</label><input id="vReden" placeholder="bv. vakantie"></div>`,
+      <div class="veld"><label>Reden</label><input id="vReden" placeholder="bv. vakantie"></div>
+      <p class="zacht" style="font-size:.85rem">Jij kunt hier ook vrij invoeren boven het maximum (bijv. een extra keer na een telefoontje). De medewerker krijgt een bericht.</p>`,
       [{ label: 'Annuleren', waarde: null }, { label: 'Opslaan als goedgekeurd', soort: 'primair', controle: bg => bg.querySelector('#vTot').value < bg.querySelector('#vVan').value ? 'Einddatum ligt voor begindatum' : null, waarde: bg => ({ medewerker_id: bg.querySelector('#vMw').value, van: bg.querySelector('#vVan').value, tot: bg.querySelector('#vTot').value, reden: bg.querySelector('#vReden').value }) }]);
     if (!res) return;
     const [v] = await Store.insert('verlof', { ...res, status: 'aangevraagd', reactie: '', aangevraagd_op: new Date().toISOString() });
     await herlaad();
     await verlofBeslissen(v.id, true, true);
+    // de medewerker laten weten dat het vrij erin staat (bijv. na een telefoontje voor een extra vrije periode)
+    const m = A.mw(res.medewerker_id);
+    if (m && m.actief !== false && !A.isBeheer(m)) await A.melding(m.id, `✅ ${beheerNaam()} heeft vrij voor je ingevoerd: ${A.datumKort(res.van)}${res.tot !== res.van ? ' t/m ' + A.datumKort(res.tot) : ''}${res.reden ? ' (' + res.reden + ')' : ''}.`, { titel: 'Vrij ingevoerd' });
   }
 
   async function verlofBeslissen(id, goed, stil) {
@@ -2596,7 +2600,7 @@
         <div class="veld"><label>Geboortedatum <small>(voor leeftijd; collega's zien dit niet)</small></label><input type="date" id="mGeb" value="${esc((m.geboortedatum || '').slice(0, 10))}" max="${G.today()}"></div></div>
       <div class="veld"><label>Niveau <small>(snelheid en kwaliteit – collega's zien dit niet)</small></label><select id="mNiv">
           ${[[1, '★ 1 – leert nog, langzaam'], [2, '★★ 2 – redelijk'], [3, '★★★ 3 – gemiddeld'], [4, '★★★★ 4 – goed en vlot'], [5, '★★★★★ 5 – heel sterk, trekt de ploeg']].map(([v, l]) => `<option value="${v}" ${G.niveau(m) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <small class="zacht" style="display:block;margin:-.4em 0 .8em">Nieuwe mensen en iedereen onder de 18 komen niet samen in een dienst zonder ervaren collega van 18+. Onder 18 ook niet na 23:00 (onder 16: niet na 19:00). Met het niveau zet de planner sterke en minder sterke mensen samen. Zie Instellingen → Ploeg samenstellen.</small>
+      <small class="zacht" style="display:block;margin:-.4em 0 .8em">Nieuwe mensen en iedereen onder de 18 komen niet samen in een dienst zonder ervaren collega van 18+. Onder 18 en onder 16 ook niet na de eindtijd die bij Instellingen staat. Met het niveau zet de planner sterke en minder sterke mensen samen. Zie Instellingen → Ploeg samenstellen.</small>
       <div class="veld"><label>Liever niet op <small>(alleen als het echt nodig is)</small></label>${chips('liever', dagOpties, m.liever_niet_dagen)}</div>
       <div class="veld"><label>Kan nooit op <small>(wordt dan nooit ingepland)</small></label>${chips('vrij', dagOpties, m.vrije_dagen, true)}</div>
       <div class="rij"><div class="veld"><label>Kleur in rooster</label><input type="color" id="mKleur" value="${esc(m.kleur)}" style="height:40px;padding:2px"></div>
@@ -2777,6 +2781,8 @@
     const min_leeftijd = {}; hoofd.querySelectorAll('[data-minlft]').forEach(x => { if (+x.value) min_leeftijd[x.dataset.minlft] = +x.value; });
     return { max_achter_elkaar: +$('#iReeks').value || 5, min_rust: $('#iRust').value === '' ? 11 : +$('#iRust').value, gewichten,
       jongeren: $('#iJongeren') ? $('#iJongeren').checked : true, min_leeftijd,
+      jong16: $('#iJong16') && $('#iJong16').value ? $('#iJong16').value : '19:00',
+      jong18: $('#iJong18') && $('#iJong18').value ? $('#iJong18').value : '23:00',
       vrij_jaar40: $('#iVrijJaar') ? ($('#iVrijJaar').value === '' ? 20 : +$('#iVrijJaar').value) : 20,
       vrij_maand: $('#iVrijMaand') ? +$('#iVrijMaand').value || 0 : 0,
       ziek_min: $('#iZiekMin') ? +$('#iZiekMin').value || 0 : 0 };
@@ -2797,7 +2803,9 @@
       <p class="zacht" style="font-size:.9rem">Vul bij <b>Personeel</b> per medewerker de ervaring, geboortedatum en het niveau (★1–5) in. Nieuwe mensen en iedereen onder de 18 zet de planner zo veel mogelijk samen met een ervaren collega van 18 of ouder. Met het niveau zorgt hij dat er in elke dienst sterke en minder sterke mensen samen staan, in plaats van alleen de langzame bij elkaar. Lukt het niet met ervaring, dan zie je het bij het rooster en de feesten.</p>
       <div class="rij"><div class="veld"><label>Sterke en minder sterke mensen mengen <small>(niveau ★1–5)</small></label><select id="iNiveau">${GEWICHT_OPTIES.map(([v, l]) => `<option value="${v}" ${+P.w.niveau === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div class="veld"></div></div>
       <div class="rij"><div class="veld"><label>Nieuw of jong niet zonder ervaren collega</label><select id="iErvaring">${GEWICHT_OPTIES.map(([v, l]) => `<option value="${v}" ${+P.w.ervaring === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <div class="veld"><label>&nbsp;</label><label class="check"><input type="checkbox" id="iJongeren" ${P.jongeren ? 'checked' : ''}> Werktijden jongeren: onder 18 niet na 23:00, onder 16 niet na 19:00</label></div></div>
+        <div class="veld"><label>&nbsp;</label><label class="check"><input type="checkbox" id="iJongeren" ${P.jongeren ? 'checked' : ''}> Werktijden jongeren aanhouden</label>
+          <div class="jong-tijden"><label>Onder 18 niet na <input type="time" id="iJong18" value="${esc(P.jong18)}"></label><label>Onder 16 niet na <input type="time" id="iJong16" value="${esc(P.jong16)}"></label></div>
+          <small class="zacht" style="display:block;margin-top:.3em">Wettelijk: onder 16 meestal tot 19:00, 16–17 jaar tot 23:00. Pas alleen aan als dat voor jullie klopt.</small></div></div>
       <h4 style="margin:.8em 0 .2em">Minimumleeftijd per functie</h4>
       <p class="zacht" style="font-size:.85rem;margin:0 0 .5em">Bijvoorbeeld Bar 18. Leeg = geen grens. Wie jonger is (en een geboortedatum heeft), wordt daar nooit ingepland.</p>
       <div class="min-lft">${(s.functies || []).map(f => `<label><span>${esc(f)}</span><input type="number" min="0" max="99" data-minlft="${esc(f)}" value="${esc(P.min_leeftijd[f] || '')}" placeholder="–"></label>`).join('')}</div></div>`;

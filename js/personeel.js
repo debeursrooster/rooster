@@ -703,7 +703,14 @@
       if (!van) return A.toast('Kies een datum', 'fout');
       if (tot < van) return A.toast('De einddatum ligt voor de begindatum', 'fout');
       const chk = G.verlofCheck(A.data, ik, van, tot);
-      if (!chk.ok) return A.modal('Te veel vrije dagen', `<p>Deze aanvraag past niet binnen je vrije dagen:</p><ul>${chk.regels.map(r => `<li>${esc(r)}</li>`).join('')}</ul><p>Kies minder dagen, of overleg even met ${esc(beheerNaam())}.</p>`);
+      if (!chk.ok) {
+        // Boven de grens: niet zelf aanvragen, maar even bellen. Ricardo kan het dan zelf invoeren (Aanvragen → + Vrij invoeren).
+        const tel = A.data.instellingen.beheer_telefoon || '';
+        return A.modal('Even overleggen', `<p>Deze aanvraag kun je niet zelf versturen:</p><ul>${chk.regels.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+          <p>Wil je toch vrij? <b>Bel ${esc(beheerNaam())}</b>. Als het mag, zet ${esc(beheerNaam())} het zelf voor je in de app; je krijgt dan een bericht.</p>
+          ${tel ? `<a class="knop primair" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}" style="width:100%;justify-content:center;font-size:1.1rem;padding:.75em">📞 Bel ${esc(beheerNaam())}</a>
+            <p style="text-align:center;font-size:1.2rem;font-weight:800;margin:.5em 0 0">${esc(tel)}</p>` : ''}`, [{ label: 'Sluiten', waarde: null }]);
+      }
       await Store.insert('verlof', { medewerker_id: ik.id, van, tot, reden: $('#vReden').value, status: 'aangevraagd', reactie: '', aangevraagd_op: new Date().toISOString() });
       await A.melding(null, `${ik.naam} vraagt vrij: ${A.datumKort(van)}${tot !== van ? ' t/m ' + A.datumKort(tot) : ''}${$('#vReden').value ? ' (' + $('#vReden').value + ')' : ''}.`, { titel: 'Vrij-aanvraag ' + ik.naam, link: '#aanvragen/verlof' });
       await ververs(); A.toast('Aanvraag verstuurd', 'ok');
